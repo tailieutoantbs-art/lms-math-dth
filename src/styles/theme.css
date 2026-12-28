@@ -1,0 +1,755 @@
+@import "tailwindcss";
+@import "katex/dist/katex.min.css";
+
+@custom-variant dark (&:where([data-theme="studio-dark"], [data-theme="studio-dark"] *, [data-theme="arena-led"], [data-theme="arena-led"] *));
+
+/* ============================================================================
+ * EDUMATH TBS DESIGN SYSTEM v5 — "THẺ 3D × GAM MÀU TÙY CHỈNH"
+ * Trường TH - THCS - THPT Thanh Bình · CLB Vui Học Toán TBS
+ *
+ * - 3 chế độ hiển thị: Sáng / Studio Tối / Đấu trường LED  (data-theme)
+ * - Gam màu: 8 preset + màu tự chọn → JS chỉ ghi 2 biến:
+ *     --tbs-primary   (màu chủ đạo)
+ *     --tbs-primary-2 (màu nhấn / gradient)
+ *   Mọi sắc độ khác được suy ra bằng color-mix().
+ * - Hiệu ứng 3D bật/tắt bằng data-fx="3d" | "flat"
+ * ============================================================================ */
+
+:root {
+  --tbs-primary: #4f46e5;
+  --tbs-primary-2: #06b6d4;
+
+  /* Sắc độ suy ra tự động từ gam màu */
+  --tbs-primary-dark: color-mix(in srgb, var(--tbs-primary) 70%, #020617);
+  --tbs-primary-deep: color-mix(in srgb, var(--tbs-primary) 52%, #020617);
+  --tbs-primary-light: color-mix(in srgb, var(--tbs-primary) 14%, #ffffff);
+  --tbs-primary-glow: color-mix(in srgb, var(--tbs-primary) 40%, transparent);
+  --tbs-brand-gradient: linear-gradient(135deg, var(--tbs-primary) 0%, var(--tbs-primary-2) 100%);
+  --spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Độ dày "khối" 3D */
+  --depth: 6px;
+  --depth-sm: 4px;
+}
+
+:root,
+[data-theme="academic-light"] {
+  --bg-canvas: #f4f6fb;
+  --bg-mesh:
+    radial-gradient(circle at 8% 6%, color-mix(in srgb, var(--tbs-primary) 16%, transparent) 0px, transparent 40%),
+    radial-gradient(circle at 92% 10%, color-mix(in srgb, var(--tbs-primary-2) 16%, transparent) 0px, transparent 42%),
+    radial-gradient(circle at 50% 100%, rgba(245, 158, 11, 0.08) 0px, transparent 50%),
+    linear-gradient(160deg, #f8fafc 0%, color-mix(in srgb, var(--tbs-primary) 5%, #f1f5f9) 55%, #f8fafc 100%);
+  --bg-surface: #ffffff;
+  --bg-surface-2: color-mix(in srgb, var(--tbs-primary) 4%, #f1f5f9);
+  --bg-glass: rgba(255, 255, 255, 0.82);
+  --border-subtle: color-mix(in srgb, var(--tbs-primary) 16%, #e2e8f0);
+  --border-strong: color-mix(in srgb, var(--tbs-primary) 45%, transparent);
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #64748b;
+  --accent-primary: var(--tbs-primary);
+  --accent-soft: color-mix(in srgb, var(--tbs-primary) 12%, transparent);
+  --accent-ring: color-mix(in srgb, var(--tbs-primary) 34%, transparent);
+  --slab: color-mix(in srgb, var(--tbs-primary) 18%, #cbd5e1);
+  --highlight: rgba(255, 255, 255, 0.95);
+  --hero-1: #0b1120;
+  --hero-2: color-mix(in srgb, var(--tbs-primary) 62%, #0b1120);
+  --hero-3: color-mix(in srgb, var(--tbs-primary-2) 55%, #0b1120);
+  --shadow-ambient: 0 22px 40px -24px color-mix(in srgb, var(--tbs-primary) 45%, rgba(15, 23, 42, 0.5));
+}
+
+html[data-theme="studio-dark"] {
+  --bg-canvas: #070b16;
+  --bg-mesh:
+    radial-gradient(circle at 10% 8%, color-mix(in srgb, var(--tbs-primary) 26%, transparent) 0px, transparent 44%),
+    radial-gradient(circle at 90% 14%, color-mix(in srgb, var(--tbs-primary-2) 18%, transparent) 0px, transparent 42%),
+    linear-gradient(160deg, #060912 0%, #0b1222 55%, #0e1528 100%);
+  --bg-surface: #111a2e;
+  --bg-surface-2: color-mix(in srgb, var(--tbs-primary) 10%, #172238);
+  --bg-glass: rgba(10, 16, 32, 0.84);
+  --border-subtle: color-mix(in srgb, var(--tbs-primary) 28%, rgba(148, 163, 184, 0.16));
+  --border-strong: color-mix(in srgb, var(--tbs-primary) 60%, #ffffff 10%);
+  --text-primary: #f8fafc;
+  --text-secondary: #e2e8f0;
+  --text-muted: #94a3b8;
+  --accent-primary: color-mix(in srgb, var(--tbs-primary) 62%, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--tbs-primary) 20%, transparent);
+  --accent-ring: color-mix(in srgb, var(--tbs-primary) 48%, transparent);
+  --slab: color-mix(in srgb, var(--tbs-primary) 30%, #020617);
+  --highlight: rgba(255, 255, 255, 0.07);
+  --hero-1: #050810;
+  --hero-2: color-mix(in srgb, var(--tbs-primary) 48%, #050810);
+  --hero-3: color-mix(in srgb, var(--tbs-primary-2) 40%, #050810);
+  --shadow-ambient: 0 24px 48px -20px rgba(0, 0, 0, 0.75);
+}
+
+html[data-theme="arena-led"] {
+  --bg-canvas: #030712;
+  --bg-mesh:
+    radial-gradient(circle at 16% 4%, color-mix(in srgb, var(--tbs-primary-2) 30%, transparent) 0%, transparent 46%),
+    radial-gradient(circle at 84% 8%, color-mix(in srgb, var(--tbs-primary) 30%, transparent) 0%, transparent 44%),
+    linear-gradient(180deg, #050b1d 0%, #030712 70%, #02040c 100%);
+  --bg-surface: #0a1430;
+  --bg-surface-2: color-mix(in srgb, var(--tbs-primary-2) 12%, #0f1d42);
+  --bg-glass: rgba(4, 10, 26, 0.88);
+  --border-subtle: color-mix(in srgb, var(--tbs-primary-2) 40%, transparent);
+  --border-strong: color-mix(in srgb, var(--tbs-primary) 70%, #ffffff 10%);
+  --text-primary: #f8fafc;
+  --text-secondary: #e0f2fe;
+  --text-muted: #9cc3f5;
+  --accent-primary: color-mix(in srgb, var(--tbs-primary-2) 60%, #ffffff);
+  --accent-soft: color-mix(in srgb, var(--tbs-primary-2) 20%, transparent);
+  --accent-ring: color-mix(in srgb, var(--tbs-primary-2) 50%, transparent);
+  --slab: color-mix(in srgb, var(--tbs-primary-2) 45%, #020617);
+  --highlight: color-mix(in srgb, var(--tbs-primary-2) 25%, transparent);
+  --hero-1: #030712;
+  --hero-2: color-mix(in srgb, var(--tbs-primary) 45%, #030712);
+  --hero-3: color-mix(in srgb, var(--tbs-primary-2) 45%, #030712);
+  --shadow-ambient: 0 0 28px -6px color-mix(in srgb, var(--tbs-primary-2) 45%, transparent);
+}
+
+/* Bóng 3D chuẩn: viền sáng trên + khối dày bên dưới + bóng môi trường */
+:root {
+  --shadow-card:
+    inset 0 1px 0 var(--highlight),
+    0 var(--depth) 0 -1px var(--slab),
+    var(--shadow-ambient);
+  --shadow-card-hover:
+    inset 0 1px 0 var(--highlight),
+    0 calc(var(--depth) + 4px) 0 -1px var(--slab),
+    0 30px 50px -22px var(--tbs-primary-glow);
+}
+
+html[data-fx="flat"] {
+  --depth: 0px;
+  --depth-sm: 0px;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 6px 16px -10px rgba(15, 23, 42, 0.18);
+  --shadow-card-hover: 0 10px 24px -12px var(--tbs-primary-glow);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  margin: 0;
+  font-family: 'Be Vietnam Pro', 'Plus Jakarta Sans', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--tbs-primary) 30%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 2px;
+}
+
+.tbs-canvas-bg {
+  background: var(--bg-mesh);
+  background-attachment: fixed;
+}
+
+.tbs-display {
+  font-family: 'Be Vietnam Pro', 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -0.015em;
+}
+
+.tbs-mono {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+.tbs-gradient-text {
+  background: var(--tbs-brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ============================================================================
+ * THANH ĐIỀU HƯỚNG TRÊN CÙNG
+ * ============================================================================ */
+.tbs-topbar {
+  background: var(--bg-glass);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--border-subtle);
+  box-shadow: 0 8px 24px -18px rgba(15, 23, 42, 0.35);
+}
+
+.tbs-nav-rail {
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  box-shadow: inset 0 2px 4px rgba(15, 23, 42, 0.06);
+}
+
+.tbs-nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  border-radius: 12px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  transition: transform 0.18s var(--spring), background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.tbs-nav-item .tbs-nav-ico {
+  display: inline-flex;
+  height: 22px;
+  width: 22px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  color: var(--c1);
+  background: color-mix(in srgb, var(--c1) 14%, transparent);
+  transition: all 0.18s ease;
+}
+.tbs-nav-item:hover {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+.tbs-nav-item.is-active {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  box-shadow: 0 3px 0 -1px color-mix(in srgb, var(--c1) 55%, var(--slab)), 0 6px 14px -8px var(--c1);
+  transform: translateY(-1px);
+}
+.tbs-nav-item.is-active .tbs-nav-ico {
+  color: #fff;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
+  box-shadow: 0 4px 10px -3px var(--c1);
+}
+
+.tbs-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  padding: 7px;
+  color: var(--text-secondary);
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.tbs-icon-btn:hover {
+  background: var(--accent-soft);
+  color: var(--accent-primary);
+}
+
+/* ============================================================================
+ * THẺ 3D (CARD) — dùng chung toàn hệ thống
+ * ============================================================================ */
+@layer components {
+  .tbs-glass,
+  .tbs-card {
+    position: relative;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    border-radius: 1.25rem;
+  }
+
+  .tbs-glass {
+    background: color-mix(in srgb, var(--bg-surface) 88%, transparent);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+}
+
+.tbs-glass-hover,
+.tbs-card-interactive {
+  transition: transform 0.28s var(--spring), box-shadow 0.28s var(--spring), border-color 0.2s ease;
+}
+.tbs-glass-hover:hover,
+.tbs-card-interactive:hover {
+  transform: translateY(-4px);
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-card-hover);
+}
+
+/* Thẻ nghiêng 3D theo con trỏ (component <Tilt3D />) */
+.tbs-tilt {
+  --rx: 0deg;
+  --ry: 0deg;
+  --mx: 50%;
+  --my: 0%;
+  --c1: var(--tbs-primary);
+  --c2: var(--tbs-primary-2);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(120% 70% at 100% 0%, color-mix(in srgb, var(--c2) 14%, transparent), transparent 60%),
+    radial-gradient(90% 60% at 0% 0%, color-mix(in srgb, var(--c1) 12%, transparent), transparent 55%),
+    var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--c1) 26%, var(--border-subtle));
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    0 var(--depth) 0 -1px color-mix(in srgb, var(--c1) 38%, var(--slab)),
+    0 24px 40px -24px color-mix(in srgb, var(--c1) 60%, transparent);
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(0);
+  transition: transform 0.35s var(--spring), box-shadow 0.35s var(--spring);
+  will-change: transform;
+}
+.tbs-tilt:hover {
+  transform: perspective(1100px) rotateX(var(--rx)) rotateY(var(--ry)) translateY(-6px);
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    0 calc(var(--depth) + 4px) 0 -1px color-mix(in srgb, var(--c1) 45%, var(--slab)),
+    0 34px 56px -24px color-mix(in srgb, var(--c1) 70%, transparent);
+}
+.tbs-tilt::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--c1), var(--c2));
+  z-index: 1;
+}
+.tbs-tilt-shine {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  opacity: 0;
+  background: radial-gradient(circle at var(--mx) var(--my), rgba(255, 255, 255, 0.32), transparent 45%);
+  transition: opacity 0.3s ease;
+  mix-blend-mode: soft-light;
+}
+.tbs-tilt:hover .tbs-tilt-shine {
+  opacity: 1;
+}
+html[data-fx="flat"] .tbs-tilt,
+html[data-fx="flat"] .tbs-tilt:hover {
+  transform: none;
+}
+
+/* Khối icon 3D (cube) — kế thừa màu --c1/--c2 của thẻ cha */
+.tbs-cube {
+  display: inline-flex;
+  height: 3.25rem;
+  width: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 1rem;
+  color: #fff;
+  background: linear-gradient(140deg, var(--c1, var(--tbs-primary)) 0%, var(--c2, var(--tbs-primary-2)) 100%);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.18),
+    0 var(--depth-sm) 0 color-mix(in srgb, var(--c1, var(--tbs-primary)) 60%, #020617),
+    0 12px 22px -8px var(--c1, var(--tbs-primary));
+  transition: transform 0.3s var(--spring);
+}
+.tbs-tilt:hover .tbs-cube {
+  transform: translateY(-3px) rotate(-6deg) scale(1.06);
+}
+
+.tbs-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border-radius: 999px;
+  padding: 0.25rem 0.7rem;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: color-mix(in srgb, var(--c1, var(--tbs-primary)) 80%, var(--text-primary));
+  background: color-mix(in srgb, var(--c1, var(--tbs-primary)) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--c1, var(--tbs-primary)) 28%, transparent);
+}
+html[data-theme="studio-dark"] .tbs-chip,
+html[data-theme="arena-led"] .tbs-chip {
+  color: color-mix(in srgb, var(--c1, var(--tbs-primary)) 55%, #ffffff);
+}
+
+/* Nút gradient theo màu thẻ */
+.tbs-btn-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 0.85rem;
+  padding: 0.65rem 1rem;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  background: linear-gradient(135deg, var(--c1), var(--c2));
+  box-shadow: 0 var(--depth-sm) 0 color-mix(in srgb, var(--c1) 60%, #020617), 0 12px 22px -10px var(--c1);
+  transition: transform 0.16s var(--spring), box-shadow 0.16s ease, filter 0.16s ease;
+}
+.tbs-btn-card:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.07) saturate(1.1);
+}
+.tbs-btn-card:active {
+  transform: translateY(var(--depth-sm));
+  box-shadow: 0 0 0 color-mix(in srgb, var(--c1) 60%, #020617);
+}
+.tbs-btn-card.is-ghost {
+  color: color-mix(in srgb, var(--c1) 85%, var(--text-primary));
+  background: color-mix(in srgb, var(--c1) 10%, var(--bg-surface));
+  border: 1.5px solid color-mix(in srgb, var(--c1) 45%, transparent);
+  box-shadow: 0 var(--depth-sm) 0 color-mix(in srgb, var(--c1) 30%, var(--slab));
+}
+
+/* ============================================================================
+ * TIÊU ĐỀ PHÂN KHU 3D (component <ZoneHeader />)
+ * ============================================================================ */
+.tbs-zone-hero {
+  --c1: var(--tbs-primary);
+  --c2: var(--tbs-primary-2);
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: 1.1rem 1.1rem 0.9rem;
+  background:
+    radial-gradient(80% 140% at 100% 0%, color-mix(in srgb, var(--c2) 16%, transparent), transparent 60%),
+    radial-gradient(60% 120% at 0% 0%, color-mix(in srgb, var(--c1) 16%, transparent), transparent 55%),
+    var(--bg-surface);
+  border: 1px solid color-mix(in srgb, var(--c1) 26%, var(--border-subtle));
+  box-shadow:
+    inset 0 1px 0 var(--highlight),
+    0 var(--depth) 0 -1px color-mix(in srgb, var(--c1) 34%, var(--slab)),
+    var(--shadow-ambient);
+}
+@media (min-width: 768px) {
+  .tbs-zone-hero {
+    padding: 1.35rem 1.5rem 1rem;
+  }
+}
+.tbs-zone-hero::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--c1), var(--c2));
+}
+.tbs-zone-hero::after {
+  content: '';
+  position: absolute;
+  right: -40px;
+  top: -40px;
+  height: 180px;
+  width: 180px;
+  border-radius: 999px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--c2) 22%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.tbs-zone-hero .tbs-cube {
+  transform: none;
+}
+
+.tbs-eyebrow {
+  margin-bottom: 0.2rem;
+  font-size: 10.5px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: color-mix(in srgb, var(--c1) 75%, var(--text-muted));
+}
+
+/* Tab 3D bấm lún — màu theo gam người dùng */
+.tbs-tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  border-radius: 0.85rem;
+  padding: 0.5rem 0.9rem;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 var(--depth-sm) 0 -1px var(--slab);
+  transition: transform 0.16s var(--spring), box-shadow 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+.tbs-tab:hover {
+  color: var(--text-primary);
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+.tbs-tab:active {
+  transform: translateY(var(--depth-sm));
+  box-shadow: 0 0 0 var(--slab);
+}
+.tbs-tab.is-active {
+  color: #fff;
+  background: linear-gradient(135deg, var(--tbs-primary) 0%, var(--tbs-primary-2) 140%);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 var(--depth-sm) 0 var(--tbs-primary-deep), 0 10px 20px -10px var(--tbs-primary-glow);
+}
+.tbs-tab-badge {
+  min-width: 1.15rem;
+  border-radius: 999px;
+  padding: 0 0.35rem;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.15rem;
+  text-align: center;
+  color: #fff;
+  background: #f43f5e;
+}
+
+/* ============================================================================
+ * HERO TRANG CHỦ & HÀO QUANG LOGO
+ * ============================================================================ */
+.tbs-hero-arena {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 14% 18%, color-mix(in srgb, var(--tbs-primary-2) 40%, transparent), transparent 46%),
+    radial-gradient(circle at 88% 20%, rgba(236, 72, 153, 0.26), transparent 44%),
+    radial-gradient(circle at 58% 100%, rgba(250, 204, 21, 0.2), transparent 42%),
+    linear-gradient(132deg, var(--hero-1) 0%, var(--hero-2) 52%, var(--hero-3) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 var(--depth) 0 -1px color-mix(in srgb, var(--tbs-primary) 50%, #020617),
+    0 30px 60px -26px color-mix(in srgb, var(--tbs-primary) 65%, rgba(15, 23, 42, 0.6));
+}
+
+.tbs-hero-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+  background-size: 30px 30px;
+  -webkit-mask-image: radial-gradient(circle at 42% 45%, #000 35%, transparent 88%);
+  mask-image: radial-gradient(circle at 42% 45%, #000 35%, transparent 88%);
+}
+
+.tbs-hero-stat {
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+  padding: 0.55rem 0.8rem;
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 var(--depth-sm) 0 -1px rgba(2, 6, 23, 0.35);
+  transition: transform 0.2s var(--spring);
+}
+.tbs-hero-stat:hover {
+  transform: translateY(-3px);
+}
+
+@keyframes tbsFloat {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(2.5deg); }
+}
+.tbs-float {
+  animation: tbsFloat 5.5s ease-in-out infinite;
+}
+
+@keyframes tbsHaloSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+@keyframes tbsHaloPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.72; }
+  50% { transform: scale(1.08); opacity: 1; }
+}
+
+.tbs-halo-rays {
+  position: absolute;
+  width: 248px;
+  height: 248px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(254, 240, 138, 0.52) 0deg 6deg,
+    color-mix(in srgb, var(--tbs-primary-2) 20%, transparent) 6deg 11deg,
+    transparent 11deg 20deg
+  );
+  -webkit-mask-image: radial-gradient(circle, #000 18%, rgba(0, 0, 0, 0.7) 44%, transparent 72%);
+  mask-image: radial-gradient(circle, #000 18%, rgba(0, 0, 0, 0.7) 44%, transparent 72%);
+  animation: tbsHaloSpin 28s linear infinite;
+}
+
+.tbs-halo-glow {
+  position: absolute;
+  width: 186px;
+  height: 186px;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(254, 240, 138, 0.65) 0%,
+    rgba(250, 204, 21, 0.28) 38%,
+    color-mix(in srgb, var(--tbs-primary-2) 22%, transparent) 62%,
+    transparent 76%
+  );
+  filter: blur(8px);
+  animation: tbsHaloPulse 4s ease-in-out infinite;
+}
+
+.tbs-halo-ring {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  border-radius: 9999px;
+  pointer-events: none;
+  border: 1.5px dashed rgba(254, 240, 138, 0.55);
+  animation: tbsHaloSpin 22s linear infinite;
+}
+
+@keyframes tbsFadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tbs-fade-up {
+  animation: tbsFadeUp 0.35s var(--spring) both;
+}
+
+/* ============================================================================
+ * NÚT 3D XÚC GIÁC
+ * ============================================================================ */
+.tbs-btn-primary,
+.tbs-btn-emerald,
+.tbs-btn-gold {
+  position: relative;
+  color: #ffffff;
+  font-weight: 800;
+  border-radius: 0.75rem;
+  transition: transform 0.16s var(--spring), box-shadow 0.16s ease, filter 0.16s ease;
+}
+.tbs-btn-primary {
+  background: linear-gradient(135deg, var(--tbs-primary) 0%, color-mix(in srgb, var(--tbs-primary) 55%, var(--tbs-primary-2)) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 var(--depth-sm) 0 var(--tbs-primary-deep), 0 10px 22px -8px var(--tbs-primary-glow);
+}
+.tbs-btn-emerald {
+  background: linear-gradient(135deg, #10b981 0%, #047857 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 var(--depth-sm) 0 #065f46, 0 10px 22px -8px rgba(16, 185, 129, 0.45);
+}
+.tbs-btn-gold {
+  background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 45%, #d97706 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 var(--depth-sm) 0 #b45309, 0 10px 22px -8px rgba(245, 158, 11, 0.48);
+}
+.tbs-btn-primary:hover:not(:disabled),
+.tbs-btn-emerald:hover:not(:disabled),
+.tbs-btn-gold:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+.tbs-btn-primary:active:not(:disabled) {
+  transform: translateY(var(--depth-sm));
+  box-shadow: 0 0 0 var(--tbs-primary-deep);
+}
+.tbs-btn-emerald:active:not(:disabled) {
+  transform: translateY(var(--depth-sm));
+  box-shadow: 0 0 0 #065f46;
+}
+.tbs-btn-gold:active:not(:disabled) {
+  transform: translateY(var(--depth-sm));
+  box-shadow: 0 0 0 #b45309;
+}
+
+.tbs-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 0.75rem;
+  font-weight: 700;
+  font-size: 0.75rem;
+  padding: 0.42rem 0.78rem;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface-2);
+  color: var(--text-secondary);
+  box-shadow: 0 3px 0 -1px var(--slab);
+  transition: all 0.18s var(--spring);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tbs-pill-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+  transform: translateY(-1px);
+}
+.tbs-pill-btn.is-active {
+  background: linear-gradient(135deg, var(--tbs-primary) 0%, color-mix(in srgb, var(--tbs-primary) 55%, var(--tbs-primary-2)) 100%);
+  color: #ffffff;
+  border-color: transparent;
+  box-shadow: 0 3px 0 var(--tbs-primary-deep), 0 6px 16px -4px var(--tbs-primary-glow);
+}
+.tbs-pill-btn.is-gold {
+  background: rgba(245, 158, 11, 0.15);
+  color: #b45309;
+  border-color: rgba(245, 158, 11, 0.38);
+}
+html[data-theme="studio-dark"] .tbs-pill-btn.is-gold,
+html[data-theme="arena-led"] .tbs-pill-btn.is-gold {
+  color: #fcd34d;
+  border-color: rgba(251, 191, 36, 0.4);
+}
+.tbs-pill-btn.is-gold.is-active {
+  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+  color: #ffffff;
+  border-color: transparent;
+}
+
+.tbs-grade-chip {
+  transition: all 0.18s var(--spring);
+}
+.tbs-grade-chip:hover {
+  transform: translateY(-2px);
+}
+
+/* Ô chọn màu */
+.tbs-swatch {
+  position: relative;
+  height: 2.1rem;
+  border-radius: 0.7rem;
+  border: 2px solid transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 3px 0 rgba(2, 6, 23, 0.22);
+  transition: transform 0.16s var(--spring);
+}
+.tbs-swatch:hover {
+  transform: translateY(-2px);
+}
+.tbs-swatch.is-active {
+  border-color: var(--text-primary);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tbs-halo-rays,
+  .tbs-halo-glow,
+  .tbs-halo-ring,
+  .tbs-float {
+    animation: none !important;
+  }
+  .tbs-tilt,
+  .tbs-tilt:hover {
+    transform: none !important;
+  }
+}
+
+/* Thanh cuộn gọn */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tbs-primary-glow);
+}

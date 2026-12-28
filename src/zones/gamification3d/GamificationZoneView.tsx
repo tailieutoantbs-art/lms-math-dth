@@ -1,0 +1,84 @@
+import { useEffect, useState } from 'react';
+import { Award, Box, Compass, Flame, Gamepad2, Radio, Shield, Trophy } from 'lucide-react';
+import { useAuth } from '@core/auth/AuthContext';
+import {
+  createDefaultRpgProfile,
+  loadRpgProfile,
+  saveRpgProfile,
+  type UnifiedRpgProfile,
+} from '@core/game/rpgEngine';
+import { ZoneHeader, type ZoneTab } from '@ui/ZoneHeader';
+import { ClassicAndQuestPanel } from './ClassicAndQuestPanel';
+import { ClassroomArcadePanel } from './ClassroomArcadePanel';
+import { GameShowBossRaidPanel } from './GameShowBossRaidPanel';
+import { Multiverse3DPanel } from './Multiverse3DPanel';
+import { Primary3DLabPanel } from './Primary3DLabPanel';
+
+type GameTab = 'multiverse' | 'primary' | 'classroom14' | 'tower-flow' | 'gameshow' | 'quest-studio';
+
+const GAME_TABS: ReadonlyArray<ZoneTab<GameTab>> = [
+  { id: 'multiverse', label: '8 Vũ trụ 3D (K5–K12)', Icon: Gamepad2 },
+  { id: 'primary', label: 'Tiểu học 3D (K1–K5)', Icon: Box },
+  { id: 'classroom14', label: '14 Game Lớp học & Đua Vịt', Icon: Trophy },
+  { id: 'tower-flow', label: 'Thủ Thành 2D & Flow', Icon: Shield },
+  { id: 'gameshow', label: 'Game Show & Boss Raid', Icon: Radio },
+  { id: 'quest-studio', label: 'Quest Studio 3D', Icon: Compass },
+];
+
+export function GamificationZoneView() {
+  const { firebaseUser } = useAuth();
+  const uid = firebaseUser?.uid ?? 'guest';
+
+  const [tab, setTab] = useState<GameTab>('multiverse');
+  const [profile, setProfile] = useState<UnifiedRpgProfile>(() => createDefaultRpgProfile(uid));
+
+  useEffect(() => {
+    void loadRpgProfile(uid).then(setProfile);
+  }, [uid]);
+
+  const handleUpdateProfile = (next: UnifiedRpgProfile) => {
+    setProfile(next);
+    void saveRpgProfile(next);
+  };
+
+  return (
+    <div className="space-y-4">
+      <ZoneHeader
+        zone="gamification-3d"
+        eyebrow="Sân Chơi Tri Thức · Three.js & Game Show"
+        title="Vũ trụ Gamification 3D K1–K12 & Game Show Hội trường"
+        subtitle="8 Thế giới 3D K5–K12 · Tiểu học 3D · 14 Game Lớp học · Thủ Thành 2D · Game Show QR & Boss Raid"
+        tabs={GAME_TABS}
+        activeTab={tab}
+        onTabChange={setTab}
+        actions={
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="tbs-chip" style={{ '--c1': '#f59e0b' } as React.CSSProperties}>
+              <Award className="h-3.5 w-3.5" /> Lv.{profile.level} · {profile.xp} XP · {profile.hunterRank}
+            </span>
+            <span className="tbs-chip" style={{ '--c1': '#ea580c' } as React.CSSProperties}>
+              <Flame className="h-3.5 w-3.5" /> ⭐ {profile.stars} Sao
+            </span>
+          </div>
+        }
+      />
+
+      {tab === 'multiverse' && (
+        <Multiverse3DPanel profile={profile} onUpdateProfile={handleUpdateProfile} />
+      )}
+      {tab === 'primary' && (
+        <Primary3DLabPanel profile={profile} onUpdateProfile={handleUpdateProfile} />
+      )}
+      {tab === 'classroom14' && (
+        <ClassroomArcadePanel profile={profile} onUpdateProfile={handleUpdateProfile} />
+      )}
+      {tab === 'tower-flow' && (
+        <ClassicAndQuestPanel mode="tower-flow" profile={profile} onUpdateProfile={handleUpdateProfile} />
+      )}
+      {tab === 'gameshow' && <GameShowBossRaidPanel />}
+      {tab === 'quest-studio' && (
+        <ClassicAndQuestPanel mode="quest-studio" profile={profile} onUpdateProfile={handleUpdateProfile} />
+      )}
+    </div>
+  );
+}

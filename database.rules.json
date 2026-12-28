@@ -1,0 +1,89 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "exam_rooms": {
+      "$roomCode": {
+        "meta": {
+          ".read": "auth != null || data.child('isOpen').val() === true",
+          ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['schema', 'roomCode', 'ownerUid', 'title', 'isOpen', 'updatedAt']) && newData.child('schema').val() === 'tbs-exam-room/v4' && newData.child('ownerUid').val() === auth.uid && newData.child('roomCode').isString() && newData.child('roomCode').val().length <= 40 && newData.child('title').isString() && newData.child('title').val().length <= 200 && newData.child('isOpen').isBoolean() && newData.child('updatedAt').isNumber())"
+        },
+        "public_exam": {
+          ".read": "data.parent().child('meta/isOpen').val() === true || (auth != null && data.parent().child('meta/ownerUid').val() === auth.uid)",
+          ".write": "auth != null && data.parent().child('meta/ownerUid').val() === auth.uid",
+          ".validate": "!newData.exists() || (newData.hasChildren(['schema', 'payloadJson', 'updatedAt']) && newData.child('payloadJson').isString() && newData.child('payloadJson').val().length <= 500000)"
+        },
+        "answer_key": {
+          ".read": "auth != null && (data.parent().child('meta/ownerUid').val() === auth.uid || data.parent().child('meta/answersReleased').val() === true)",
+          ".write": "auth != null && data.parent().child('meta/ownerUid').val() === auth.uid",
+          ".validate": "!newData.exists() || (newData.hasChildren(['keysJson', 'updatedAt']) && newData.child('keysJson').isString() && newData.child('keysJson').val().length <= 200000)"
+        },
+        "submissions": {
+          ".read": "auth != null && data.parent().child('meta/ownerUid').val() === auth.uid",
+          ".indexOn": ["submittedAt", "studentClass", "studentUid"],
+          "$subId": {
+            ".read": "auth != null && (data.child('studentUid').val() === auth.uid || data.parent().parent().child('meta/ownerUid').val() === auth.uid)",
+            ".write": "auth != null && !data.exists() && newData.parent().parent().child('meta/isOpen').val() === true && newData.child('studentUid').val() === auth.uid",
+            ".validate": "newData.hasChildren(['id', 'studentUid', 'studentName', 'studentClass', 'answersJson', 'submittedAt']) && newData.child('studentName').isString() && newData.child('studentName').val().length <= 120 && newData.child('studentClass').isString() && newData.child('studentClass').val().length <= 32 && newData.child('answersJson').isString() && newData.child('answersJson').val().length <= 120000 && newData.child('submittedAt').isNumber()"
+          }
+        }
+      }
+    },
+
+    "arena_rooms": {
+      "$roomId": {
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && (!data.exists() || data.child('hostUid').val() === auth.uid)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['hostUid', 'mode', 'status', 'updatedAt']) && newData.child('hostUid').val() === auth.uid && newData.child('mode').isString() && newData.child('status').isString())"
+        },
+        "state": {
+          ".read": "auth != null",
+          ".write": "auth != null && data.parent().child('meta/hostUid').val() === auth.uid"
+        },
+        "buzzer": {
+          ".read": "auth != null",
+          ".write": "auth != null && (!data.exists() || data.parent().child('meta/hostUid').val() === auth.uid)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['uid', 'teamIndex', 'ts']) && newData.child('uid').val() === auth.uid)"
+        },
+        "team_submissions": {
+          ".read": "auth != null",
+          "$uid": {
+            ".write": "auth != null && ($uid === auth.uid || data.parent().parent().child('meta/hostUid').val() === auth.uid)"
+          }
+        },
+        "boss_raid": {
+          ".read": "auth != null",
+          "boss": {
+            ".write": "auth != null && data.parent().parent().child('meta/hostUid').val() === auth.uid"
+          },
+          "hits": {
+            "$hitId": {
+              ".write": "auth != null && !data.exists() && newData.child('uid').val() === auth.uid",
+              ".validate": "newData.hasChildren(['uid', 'damage', 'ts']) && newData.child('damage').isNumber() && newData.child('damage').val() >= 0 && newData.child('damage').val() <= 5000"
+            }
+          }
+        },
+        "audience_votes": {
+          ".read": "auth != null",
+          "$roundQKey": {
+            "$voterUid": {
+              ".write": "auth != null && $voterUid === auth.uid && !data.exists()",
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 3"
+            }
+          }
+        }
+      }
+    },
+
+    "campaigns": {
+      "$gradeKey": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('ownerUid').val() === auth.uid)",
+        ".validate": "!newData.exists() || (newData.hasChildren(['grade', 'ownerUid', 'updatedAt']) && newData.child('ownerUid').val() === auth.uid)"
+      }
+    }
+  }
+}
