@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   UserCheck,
   X,
 } from 'lucide-react';
@@ -20,6 +21,8 @@ interface Roster360PanelProps {
   onSelectStudent: (id: string) => void;
   onAddStudent: (student: Student360Record) => void;
   onUpdateStudent: (student: Student360Record) => void;
+  onDeleteStudent?: (id: string) => void;
+  canModifyStudent?: (student: Student360Record) => boolean;
   onSyncFromZone2: () => void;
 }
 
@@ -36,6 +39,8 @@ export function Roster360Panel({
   onSelectStudent,
   onAddStudent,
   onUpdateStudent,
+  onDeleteStudent,
+  canModifyStudent,
   onSyncFromZone2,
 }: Roster360PanelProps) {
   const [classFilter, setClassFilter] = useState('ALL');
@@ -223,15 +228,42 @@ export function Roster360Panel({
                   SBD: {activeStudent.sbd} · Phụ huynh: {activeStudent.parentPhone || 'Chưa cập nhật'} · Cấp {activeStudent.level} ({activeStudent.xp} XP)
                 </div>
               </div>
-              <span
-                className="rounded-xl px-3 py-1.5 text-xs font-bold"
-                style={{
-                  background: `${STAGE_META[activeStudent.obstacleStage].color}22`,
-                  color: STAGE_META[activeStudent.obstacleStage].color,
-                }}
-              >
-                {STAGE_META[activeStudent.obstacleStage].label}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="rounded-xl px-2.5 py-1 text-[11px] font-bold"
+                  style={{
+                    background: activeStudent.isShared || !activeStudent.ownerUid || activeStudent.ownerUid === 'system'
+                      ? 'rgba(14,165,233,0.14)'
+                      : 'rgba(16,185,129,0.14)',
+                    color: activeStudent.isShared || !activeStudent.ownerUid || activeStudent.ownerUid === 'system'
+                      ? '#0284c7'
+                      : '#059669',
+                  }}
+                >
+                  {activeStudent.isShared || !activeStudent.ownerUid || activeStudent.ownerUid === 'system'
+                    ? '🌐 Dữ liệu chung (Chỉ Admin sửa/xóa)'
+                    : '👤 HS tự tạo'}
+                </span>
+                <span
+                  className="rounded-xl px-3 py-1.5 text-xs font-bold"
+                  style={{
+                    background: `${STAGE_META[activeStudent.obstacleStage].color}22`,
+                    color: STAGE_META[activeStudent.obstacleStage].color,
+                  }}
+                >
+                  {STAGE_META[activeStudent.obstacleStage].label}
+                </span>
+                {onDeleteStudent && (!canModifyStudent || canModifyStudent(activeStudent)) && (
+                  <button
+                    type="button"
+                    onClick={() => onDeleteStudent(activeStudent.id)}
+                    className="inline-flex items-center gap-1 rounded-xl bg-rose-500/12 px-2.5 py-1.5 text-xs font-bold text-rose-600 hover:bg-rose-500/20"
+                    title="Xóa hồ sơ học sinh tự tạo"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Xóa HS
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* 5 GDPT 2018 Math Competencies */}

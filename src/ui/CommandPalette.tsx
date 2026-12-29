@@ -5,6 +5,7 @@ import { ALL_ZONES, type ThemeMode, type ZoneId } from '@core/navigation/zones';
 interface CommandPaletteProps {
   open: boolean;
   onClose: () => void;
+  allowedZones?: ZoneId[];
   onSelectZone: (zone: ZoneId) => void;
   onChangeTheme: (theme: ThemeMode) => void;
 }
@@ -20,6 +21,7 @@ interface PaletteItem {
 export function CommandPalette({
   open,
   onClose,
+  allowedZones,
   onSelectZone,
   onChangeTheme,
 }: CommandPaletteProps) {
@@ -30,7 +32,10 @@ export function CommandPalette({
   }, [open]);
 
   const items = useMemo<PaletteItem[]>(() => {
-    const zoneItems: PaletteItem[] = ALL_ZONES.map((z) => ({
+    const visibleZones = allowedZones
+      ? ALL_ZONES.filter((z) => allowedZones.includes(z.id))
+      : ALL_ZONES;
+    const zoneItems: PaletteItem[] = visibleZones.map((z) => ({
       id: `zone-${z.id}`,
       group: 'Phân khu chức năng',
       label: z.title,
@@ -75,7 +80,7 @@ export function CommandPalette({
     ];
 
     return [...zoneItems, ...themeItems];
-  }, [onChangeTheme, onClose, onSelectZone]);
+  }, [allowedZones, onChangeTheme, onClose, onSelectZone]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

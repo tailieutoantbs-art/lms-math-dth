@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Image as ImageIcon, Plus, Search, Sparkles, X } from 'lucide-react';
 import { assetUrl } from '@core/assetUrl';
+import { useAuth } from '@core/auth/AuthContext';
 import { kvGet, kvSet } from '@core/storage/unifiedIdb';
 import { MathText } from '@ui/MathText';
 
@@ -61,6 +62,7 @@ const SEED_INFOGRAPHICS: InfographicCard[] = [
 ];
 
 export function InfographicStudioPanel() {
+  const { isStaff } = useAuth();
   const [items, setItems] = useState<InfographicCard[]>(SEED_INFOGRAPHICS);
   const [gradeFilter, setGradeFilter] = useState<'ALL' | number>('ALL');
   const [search, setSearch] = useState('');
@@ -145,13 +147,15 @@ export function InfographicStudioPanel() {
           >
             <ExternalLink className="h-3.5 w-3.5" /> Mở Mẫu Infographic A4 KNTT
           </a>
-          <button
-            type="button"
-            onClick={() => setShowAdd((v) => !v)}
-            className="tbs-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5"
-          >
-            <Plus className="h-3.5 w-3.5" /> Thêm Infographic A4
-          </button>
+          {isStaff && (
+            <button
+              type="button"
+              onClick={() => setShowAdd((v) => !v)}
+              className="tbs-btn-primary inline-flex items-center gap-1.5 px-3.5 py-1.5"
+            >
+              <Plus className="h-3.5 w-3.5" /> Thêm Infographic A4
+            </button>
+          )}
         </div>
       </div>
 

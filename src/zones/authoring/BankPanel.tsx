@@ -39,6 +39,7 @@ import {
 } from '@core/authoring/sharedBankService';
 import { legacyBankQToUnifiedV4, unifiedV4ToExTest } from '@core/adapters/legacyMigration';
 import { useAuth } from '@core/auth/AuthContext';
+import { canModifyOrDeleteResource } from '@core/auth/rbac';
 import type {
   CognitiveLevel,
   QuestionType,
@@ -71,7 +72,17 @@ const MATH_QUICK_TOKENS = [
 ];
 
 export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPanelProps) {
-  const { firebaseUser, profile, isAuthenticated } = useAuth();
+  const { firebaseUser, profile, isAuthenticated, isAccountActive, effectiveRole, isSuperAdmin } = useAuth();
+
+  const canModifyBankQuestion = (q: UnifiedQuestion) =>
+    canModifyOrDeleteResource({
+      isAuthenticated,
+      role: effectiveRole,
+      active: isAccountActive,
+      currentUid: firebaseUser?.uid,
+      ownerUid: q.authorUid,
+      isShared: cdnIdSet.has(q.id) && !localIdSet.has(q.id),
+    });
   const [grade, setGrade] = useState<number>(12);
   const [textbook, setTextbook] = useState<TextbookSeries>('KNTT');
   const [typeFilter, setTypeFilter] = useState<'ALL' | QuestionType>('ALL');
@@ -320,6 +331,44 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
 
     if (editingId) {
       const existing = combinedPool.find((q) => q.id === editingId);
+      const isSharedCdn = cdnIdSet.has(editingId);
+      const canOverwriteExisting = existing ? canModifyBankQuestion(existing) : isSuperAdmin;
+
+      // Giáo viên không ghi đè câu hỏi chung BankQ hoặc câu của GV khác -> tự động lưu thành bản sao riêng của GV
+      if ((isSharedCdn && !isSuperAdmin) || !canOverwriteExisting) {
+        const cloneId = `${editingId}-GV-${String(now).slice(-4)}`;
+        const cloned: UnifiedQuestion = {
+          ...(existing ??
+            legacyBankQToUnifiedV4({
+              id: cloneId,
+              grade,
+              type: formType,
+              level: formLevel,
+              question: formStem.trim(),
+            })),
+          id: cloneId,
+          grade,
+          textbook: formTextbook,
+          type: formType,
+          level: formLevel,
+          chapter: formChapter.trim(),
+          topic: formTopic.trim(),
+          stem: formStem.trim(),
+          options: cleanOpts,
+          answer: formAnswer.trim(),
+          explain: formExplain.trim(),
+          authorUid: firebaseUser?.uid,
+          contentHash: computeCanonicalQuestionHash(formStem.trim(), cleanOpts),
+          createdAt: now,
+          updatedAt: now,
+        };
+        await putQuestionIncremental(cloned);
+        setLocalQuestions(await listLocalQuestions());
+        setSubModal('none');
+        showToast(`Câu gốc thuộc Kho chung — đã lưu thành bản sao riêng của bạn (${cloned.id})!`);
+        return;
+      }
+
       const updated: UnifiedQuestion = {
         ...(existing ??
           legacyBankQToUnifiedV4({
@@ -340,6 +389,7 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
         options: cleanOpts,
         answer: formAnswer.trim(),
         explain: formExplain.trim(),
+        authorUid: existing?.authorUid ?? firebaseUser?.uid,
         contentHash: computeCanonicalQuestionHash(formStem.trim(), cleanOpts),
         updatedAt: now,
       };
@@ -363,6 +413,7 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
       explain: formExplain.trim(),
     });
     q.textbook = formTextbook;
+    q.authorUid = firebaseUser?.uid;
     await putQuestionIncremental(q);
     setLocalQuestions(await listLocalQuestions());
     setSubModal('none');
@@ -403,6 +454,7 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
         continue;
       }
       existingHashes.add(q.contentHash);
+      q.authorUid = firebaseUser?.uid;
       await putQuestionIncremental(q);
       added++;
     }
@@ -434,14 +486,18 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
     onSendToCompose(`De_BankQ_K${grade}_${basketQuestions.length}cau.tex`, tex);
   };
 
-  const handleDeleteOrRevert = async (id: string) => {
-    await deleteQuestionIncremental(id);
+  const handleDeleteOrRevert = async (q: UnifiedQuestion) => {
+    if (!canModifyBankQuestion(q)) {
+      showToast('🔒 Câu hỏi thuộc Kho chung hoặc của giáo viên khác — chỉ Admin hoặc người tạo mới được xóa.');
+      return;
+    }
+    await deleteQuestionIncremental(q.id);
     setLocalQuestions(await listLocalQuestions());
-    if (!cdnIdSet.has(id)) {
-      setBasketIds((prev) => prev.filter((x) => x !== id));
-      showToast(`Đã xóa câu ${id} khỏi kho cục bộ.`);
+    if (!cdnIdSet.has(q.id)) {
+      setBasketIds((prev) => prev.filter((x) => x !== q.id));
+      showToast(`Đã xóa câu ${q.id} do bạn tạo khỏi kho cục bộ.`);
     } else {
-      showToast(`Đã khôi phục câu ${id} về bản gốc BankQ.`);
+      showToast(`Đã khôi phục câu ${q.id} về bản gốc BankQ.`);
     }
   };
 
@@ -773,12 +829,12 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
                     >
                       {inBasket ? '✓ Trong giỏ' : '+ Rút đề'}
                     </button>
-                    {isLocal && (
+                    {isLocal && canModifyBankQuestion(q) && (
                       <button
                         type="button"
-                        onClick={() => void handleDeleteOrRevert(q.id)}
+                        onClick={() => void handleDeleteOrRevert(q)}
                         className="inline-flex items-center gap-1 rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                        title={isOverride ? 'Khôi phục về bản gốc BankQ' : 'Xóa câu khỏi kho cục bộ'}
+                        title={isOverride ? 'Khôi phục về bản gốc BankQ' : 'Xóa câu do bạn tạo'}
                         aria-label={isOverride ? 'Khôi phục bản gốc' : 'Xóa câu'}
                       >
                         {isOverride ? <RotateCcw className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}

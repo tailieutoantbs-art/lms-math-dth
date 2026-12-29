@@ -27,8 +27,8 @@ const MATH_KEYPAD = [
 ];
 
 export function MathQaForumPanel() {
-  const { profile, effectiveRole } = useAuth();
-  const canVerify = effectiveRole === 'super_admin' || effectiveRole === 'dept_head' || effectiveRole === 'teacher';
+  const { profile, isAuthenticated, isStaff, effectiveRole } = useAuth();
+  const canVerify = isAuthenticated && isStaff && (effectiveRole === 'super_admin' || effectiveRole === 'dept_head' || effectiveRole === 'teacher');
 
   const [posts, setPosts] = useState<CommunityQaPost[]>([]);
   const [selectedId, setSelectedId] = useState<string>('qa_001');
@@ -60,7 +60,7 @@ export function MathQaForumPanel() {
   };
 
   const handleCreatePost = async () => {
-    if (!askTitle.trim() || !askBody.trim()) return;
+    if (!isAuthenticated || !askTitle.trim() || !askBody.trim()) return;
     const created: CommunityQaPost = {
       id: `qa_${Date.now()}`,
       title: askTitle.trim(),
@@ -81,7 +81,7 @@ export function MathQaForumPanel() {
   };
 
   const handleAddAnswer = async () => {
-    if (!activePost || !replyText.trim()) return;
+    if (!isAuthenticated || !activePost || !replyText.trim()) return;
     const ans: CommunityAnswer = {
       id: `ans_${Date.now()}`,
       authorName: profile?.displayName || (canVerify ? 'Giáo viên TBS' : 'Thành viên Cộng đồng'),
@@ -127,11 +127,13 @@ export function MathQaForumPanel() {
           <h3 className="text-sm font-bold">Chủ đề Hỏi–Đáp Toán học ({posts.length})</h3>
           <button
             type="button"
+            disabled={!isAuthenticated}
             onClick={() => setShowAskForm((v) => !v)}
-            className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold text-white"
+            className="inline-flex items-center gap-1 rounded-xl px-3 py-1.5 font-bold text-white disabled:cursor-not-allowed disabled:opacity-50"
             style={{ background: 'var(--accent-primary)' }}
+            title={isAuthenticated ? 'Đặt câu hỏi mới' : 'Đăng nhập để đặt câu hỏi & trả lời'}
           >
-            <MessageSquarePlus className="h-3.5 w-3.5" /> Đặt câu hỏi mới
+            <MessageSquarePlus className="h-3.5 w-3.5" /> {isAuthenticated ? 'Đặt câu hỏi mới' : '🔒 Đăng nhập để hỏi'}
           </button>
         </div>
 

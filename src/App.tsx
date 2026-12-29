@@ -18,6 +18,7 @@ import {
 import type { CSSProperties } from 'react';
 import { assetUrl } from '@core/assetUrl';
 import { useAuth } from '@core/auth/AuthContext';
+import { canAccessZone } from '@core/auth/rbac';
 import { ALL_ZONES, type ThemeMode, type ZoneId } from '@core/navigation/zones';
 import type { UnifiedQuestion } from '@core/schemas';
 import { AuthModal } from '@ui/auth/AuthModal';
@@ -102,6 +103,7 @@ export function App() {
     firebaseUser,
     profile,
     isAuthenticated,
+    isAccountActive,
     effectiveRole,
     previewRole,
     setPreviewRole,
@@ -167,10 +169,12 @@ export function App() {
 
   const visibleNavZones = useMemo(() => {
     const allowedSet = new Set(
-      ALL_ZONES.filter((z) => z.allowedRoles.includes(effectiveRole)).map((z) => z.id)
+      ALL_ZONES.filter((z) =>
+        canAccessZone(z.id, z.allowedRoles, isAuthenticated, effectiveRole, isAccountActive)
+      ).map((z) => z.id)
     );
     return TOP_NAV_ORDER.filter((id) => allowedSet.has(id));
-  }, [effectiveRole]);
+  }, [isAuthenticated, effectiveRole, isAccountActive]);
 
   useEffect(() => {
     if (!visibleNavZones.includes(activeZone)) {
@@ -179,16 +183,29 @@ export function App() {
   }, [activeZone, visibleNavZones]);
 
   const isOwnerEmail =
-    isAuthenticated && (firebaseUser?.email ?? '').trim().toLowerCase() === 'tailieutoantbs@gmail.com';
-  const canSwitchPreview = !isAuthenticated || profile?.role === 'super_admin' || isOwnerEmail;
+    isAuthenticated &&
+    (firebaseUser?.email ?? '').trim().toLowerCase() === 'tailieutoantbs@gmail.com' &&
+    isAccountActive;
+  const canSwitchPreview = isAuthenticated && (profile?.role === 'super_admin' || isOwnerEmail);
   const activeColors = resolvePaletteColors(display);
 
   const selectZone = (id: ZoneId) => {
     if (!visibleNavZones.includes(id)) {
       const label = ZONE_VISUALS[id]?.label ?? id;
-      setNavNotice(
-        `Phân khu "${label}" yêu cầu quyền Giáo viên / Quản trị viên. Vui lòng đăng nhập tài khoản Giáo viên hoặc đổi vai trò trong mục Màu sắc.`
-      );
+      if (!isAuthenticated) {
+        setNavNotice(
+          `Phân khu "${label}" yêu cầu đăng nhập tài khoản được phân quyền. Vui lòng đăng nhập để sử dụng.`
+        );
+        setAuthModalOpen(true);
+      } else if (!isAccountActive) {
+        setNavNotice(
+          `Tài khoản của bạn hiện đang bị tạm khóa. Vui lòng liên hệ Quản trị viên để mở khóa.`
+        );
+      } else {
+        setNavNotice(
+          `Phân khu "${label}" chỉ dành cho vai trò được phân quyền (Giáo viên / Tổ trưởng / Quản trị viên).`
+        );
+      }
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -443,9 +460,9 @@ export function App() {
             }}
             zone2Grades={zone2Grades}
           />
-        ) : activeZone === 'system' ? (
+        ) : activeZone === 'system' && visibleNavZones.includes('system') ? (
           <SystemAdminView />
-        ) : activeZone === 'authoring' ? (
+        ) : activeZone === 'authoring' && visibleNavZones.includes('authoring') ? (
           <AuthoringZoneView
             docTitle={activeDocTitle}
             onChangeDocTitle={setActiveDocTitle}
@@ -484,7 +501,7 @@ export function App() {
               setRequestedRoomCode(code);
             }}
           />
-        ) : activeZone === 'student-lms' ? (
+        ) : activeZone === 'student-lms' && visibleNavZones.includes('student-lms') ? (
           <StudentLmsZoneView
             zone2Grades={zone2Grades}
             studentLockActive={studentLockActive}
@@ -492,7 +509,7 @@ export function App() {
           />
         ) : activeZone === 'gamification-3d' ? (
           <GamificationZoneView />
-        ) : activeZone === 'video-stem' ? (
+        ) : activeZone === 'video-stem' && visibleNavZones.includes('video-stem') ? (
           <VideoStemZoneView
             activeExamTitle={activeDocTitle.replace(/\.tex$/i, '')}
             activeExamTex={activeExamTex}
@@ -531,6 +548,7 @@ export function App() {
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
+        allowedZones={visibleNavZones}
         onSelectZone={selectZone}
         onChangeTheme={setTheme}
       />

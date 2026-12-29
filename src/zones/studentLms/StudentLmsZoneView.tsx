@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BookOpenCheck,
   FileBarChart2,
@@ -9,6 +9,8 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { useAuth } from '@core/auth/AuthContext';
+import { canModifyOrDeleteResource } from '@core/auth/rbac';
 import type { GradedStudentRecord } from '@core/exam/scoringEngine';
 import {
   getStoredTeacherPinHash,
@@ -47,10 +49,27 @@ export function StudentLmsZoneView({
   studentLockActive,
   onToggleStudentLock,
 }: StudentLmsZoneViewProps) {
-  const [tab, setTab] = useState<LmsTab>('roster');
+  const { firebaseUser, profile, isAuthenticated, isAccountActive, effectiveRole, isStaff } = useAuth();
+
+  const visibleTabs = useMemo<ReadonlyArray<ZoneTab<LmsTab>>>(() => {
+    if (isStaff) return LMS_TABS;
+    if (effectiveRole === 'parent') {
+      return LMS_TABS.filter((t) => t.id === 'parent');
+    }
+    // Logged-in student: ONLY their own Remedial Map & 3-Stage StudyRoom / FSRS
+    return LMS_TABS.filter((t) => t.id === 'map' || t.id === 'studyroom');
+  }, [isStaff, effectiveRole]);
+
+  const [tab, setTab] = useState<LmsTab>(() => (isStaff ? 'roster' : effectiveRole === 'parent' ? 'parent' : 'studyroom'));
   const [students, setStudents] = useState<Student360Record[]>([]);
   const [activeId, setActiveId] = useState<string>('');
   const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!visibleTabs.some((t) => t.id === tab)) {
+      setTab(visibleTabs[0]?.id ?? 'studyroom');
+    }
+  }, [visibleTabs, tab]);
 
   // PIN Lock Modal State (salted SHA-256 — ZERO hardcoded default PIN!)
   const [pinModal, setPinModal] = useState<'none' | 'setup-and-lock' | 'unlock'>('none');
@@ -69,14 +88,52 @@ export function StudentLmsZoneView({
     void saveStudent360Records(next);
   };
 
+  const canEditOrDeleteStudent = (st: Student360Record) =>
+    canModifyOrDeleteResource({
+      isAuthenticated,
+      role: effectiveRole,
+      active: isAccountActive,
+      currentUid: firebaseUser?.uid,
+      ownerUid: st.ownerUid,
+      isShared: st.isShared,
+    });
+
   const activeStudent = students.find((s) => s.id === activeId) ?? students[0] ?? null;
 
   const handleUpdateStudent = (updated: Student360Record) => {
+    if (isStaff && !canEditOrDeleteStudent(updated)) {
+      setToast('🔒 Hồ sơ học sinh chung / của GV khác — chỉ Admin hoặc GV tạo ra mới được sửa. Bạn có thể tạo HS mới của lớp mình!');
+      setTimeout(() => setToast(null), 4000);
+      return;
+    }
     persistStudents(students.map((s) => (s.id === updated.id ? updated : s)));
   };
 
   const handleAddStudent = (created: Student360Record) => {
-    persistStudents([created, ...students]);
+    if (!isStaff || !firebaseUser) return;
+    const stamped: Student360Record = {
+      ...created,
+      ownerUid: firebaseUser.uid,
+      isShared: false,
+      teacherName: profile?.displayName || firebaseUser.email || created.teacherName,
+    };
+    persistStudents([stamped, ...students]);
+  };
+
+  const handleDeleteStudent = (studentId: string) => {
+    const target = students.find((s) => s.id === studentId);
+    if (!target || !canEditOrDeleteStudent(target)) {
+      setToast('🔒 Không thể xóa hồ sơ chung hoặc hồ sơ học sinh của giáo viên khác.');
+      setTimeout(() => setToast(null), 4000);
+      return;
+    }
+    const remaining = students.filter((s) => s.id !== studentId);
+    persistStudents(remaining);
+    if (activeId === studentId) {
+      setActiveId(remaining[0]?.id ?? '');
+    }
+    setToast(`Đã xóa hồ sơ học sinh "${target.fullName}" do bạn tạo.`);
+    setTimeout(() => setToast(null), 3500);
   };
 
   const handleSyncFromZone2 = () => {
@@ -147,10 +204,11 @@ export function StudentLmsZoneView({
             ? 'Bản đồ kiến thức S01–S20 · Phòng học 3 Chặng · Sổ tay FSRS · Gia sư Socratic · Báo cáo TT22/27 · Cổng Phụ huynh'
             : undefined
         }
-        tabs={studentLockActive ? undefined : LMS_TABS}
+        tabs={studentLockActive ? undefined : visibleTabs}
         activeTab={tab}
         onTabChange={setTab}
         actions={
+          isStaff ? (
           <div className="flex flex-wrap items-center gap-2">
             {!studentLockActive && activeStudent && (
               <select
@@ -190,6 +248,7 @@ export function StudentLmsZoneView({
               </button>
             )}
           </div>
+          ) : undefined
         }
       />
 
@@ -197,18 +256,20 @@ export function StudentLmsZoneView({
         <>
           {studentLockActive || tab === 'studyroom' ? (
             <StudyRoomPanel student={activeStudent} onUpdateStudent={handleUpdateStudent} />
-          ) : tab === 'roster' ? (
+          ) : isStaff && tab === 'roster' ? (
             <Roster360Panel
               students={students}
               activeStudentId={activeStudent.id}
               onSelectStudent={setActiveId}
               onAddStudent={handleAddStudent}
               onUpdateStudent={handleUpdateStudent}
+              onDeleteStudent={handleDeleteStudent}
+              canModifyStudent={canEditOrDeleteStudent}
               onSyncFromZone2={handleSyncFromZone2}
             />
           ) : tab === 'map' ? (
             <RemedialMapPanel student={activeStudent} onUpdateStudent={handleUpdateStudent} />
-          ) : tab === 'monthly' ? (
+          ) : isStaff && tab === 'monthly' ? (
             <MonthlyReportPanel student={activeStudent} onUpdateStudent={handleUpdateStudent} />
           ) : (
             <ParentPortalPanel student={activeStudent} />

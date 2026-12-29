@@ -14,6 +14,8 @@ import {
   Unlock,
 } from 'lucide-react';
 import { getAppBaseUrl } from '@core/assetUrl';
+import { useAuth } from '@core/auth/AuthContext';
+import { canModifyOrDeleteResource } from '@core/auth/rbac';
 import { parseExTestDocument } from '@core/authoring/exTestParser';
 import {
   generateExamCode,
@@ -90,10 +92,27 @@ export function ExamCatalogManagerPanel({
     });
   }, [exams, folderFilter, search]);
 
+  const { firebaseUser, profile, isAuthenticated, isAccountActive, effectiveRole } = useAuth();
+
+  const canModifyExam = (ex: ManagedExamRecord) =>
+    canModifyOrDeleteResource({
+      isAuthenticated,
+      role: effectiveRole,
+      active: isAccountActive,
+      currentUid: firebaseUser?.uid,
+      ownerUid: ex.ownerUid,
+      isShared: ex.isShared,
+    });
+
   const handlePublishCurrent = async (e: FormEvent) => {
     e.preventDefault();
     const parsed = parseExTestDocument(tex);
     const code = (pubCode.trim() || generateExamCode(pubGrade)).toUpperCase();
+    const existing = exams.find((x) => x.code.toUpperCase() === code);
+    if (existing && !canModifyExam(existing)) {
+      flash(`🔒 Mã đề [${code}] là sản phẩm chung hoặc của giáo viên khác — không thể ghi đè! Hãy đổi sang Mã đề mới để lưu bản của bạn.`);
+      return;
+    }
     const next = await upsertManagedExam({
       code,
       title: pubTitle.trim() || 'Đề Toán TBS',
@@ -105,6 +124,9 @@ export function ExamCatalogManagerPanel({
       tex,
       questionCount: parsed.length,
       updatedAt: Date.now(),
+      ownerUid: firebaseUser?.uid ?? 'local',
+      ownerName: profile?.displayName || firebaseUser?.email || 'Giáo viên',
+      isShared: false,
     });
     setExams(next);
     flash(`Đã lưu & phát hành Đề [${code}] (${parsed.length} câu) vào Kho Quản trị Đề!`);
@@ -311,7 +333,10 @@ export function ExamCatalogManagerPanel({
         </div>
 
         <div className="grid gap-3 md:grid-cols-2">
-          {filtered.map((ex) => (
+          {filtered.map((ex) => {
+            const modifiable = canModifyExam(ex);
+            const isSharedAsset = ex.isShared || !ex.ownerUid || ex.ownerUid === 'system';
+            return (
             <div key={ex.code} className="flex flex-col justify-between space-y-3 rounded-2xl p-4" style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}>
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
@@ -323,6 +348,9 @@ export function ExamCatalogManagerPanel({
                     <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${ex.examMode === 'exam' ? 'bg-rose-500/15 text-rose-500' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}`}>
                       {ex.examMode === 'exam' ? 'Thi nghiêm túc' : 'Tự luyện'}
                     </span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${isSharedAsset ? 'bg-sky-500/15 text-sky-600 dark:text-sky-300' : 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'}`}>
+                      {isSharedAsset ? '🌐 Sản phẩm chung' : ex.ownerUid === firebaseUser?.uid ? '👤 Đề của tôi' : `👤 ${ex.ownerName || 'GV khác'}`}
+                    </span>
                   </div>
                   <span className={`text-[10px] font-extrabold ${ex.status === 'open' ? 'text-emerald-500' : 'text-amber-500'}`}>
                     {ex.status === 'open' ? '● Đang mở' : '🔒 Đã khóa'}
@@ -330,7 +358,7 @@ export function ExamCatalogManagerPanel({
                 </div>
                 <div className="mt-2 text-sm font-extrabold">{ex.title}</div>
                 <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
-                  {ex.questionCount} câu hỏi chuẩn CV 7991
+                  {ex.questionCount} câu hỏi chuẩn CV 7991 {ex.ownerName ? `· Tác giả: ${ex.ownerName}` : ''}
                 </div>
               </div>
 
@@ -339,7 +367,7 @@ export function ExamCatalogManagerPanel({
                   <Radio className="h-3 w-3" /> Phát Phòng Thi
                 </button>
                 <button type="button" onClick={() => onLoadExamToEditor(`${ex.title}.tex`, ex.tex)} className="tbs-pill-btn">
-                  <Edit3 className="h-3 w-3" /> Sửa LaTeX
+                  <Edit3 className="h-3 w-3" /> {modifiable ? 'Sửa LaTeX' : 'Mở bản sao LaTeX'}
                 </button>
                 <button
                   type="button"
@@ -359,26 +387,33 @@ export function ExamCatalogManagerPanel({
                 )}
                 <button
                   type="button"
-                  onClick={() =>
-                    void commitExams(exams.map((x) => (x.code === ex.code ? { ...x, status: x.status === 'open' ? 'locked' : 'open' } : x)))
-                  }
-                  className="rounded-lg p-1.5"
+                  disabled={!modifiable}
+                  onClick={() => {
+                    if (!modifiable) return;
+                    void commitExams(exams.map((x) => (x.code === ex.code ? { ...x, status: x.status === 'open' ? 'locked' : 'open' } : x)));
+                  }}
+                  className="rounded-lg p-1.5 disabled:cursor-not-allowed disabled:opacity-35"
                   style={{ background: 'var(--bg-surface)' }}
-                  title={ex.status === 'open' ? 'Khóa cổng đề' : 'Mở cổng đề'}
+                  title={modifiable ? (ex.status === 'open' ? 'Khóa cổng đề' : 'Mở cổng đề') : 'Sản phẩm chung — chỉ Admin hoặc GV tạo ra mới được khóa/mở'}
                 >
                   {ex.status === 'open' ? <Lock className="h-3.5 w-3.5 text-amber-500" /> : <Unlock className="h-3.5 w-3.5 text-emerald-500" />}
                 </button>
                 <button
                   type="button"
-                  onClick={() => void commitExams(exams.filter((x) => x.code !== ex.code))}
-                  className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                  title="Xóa đề"
+                  disabled={!modifiable}
+                  onClick={() => {
+                    if (!modifiable) return;
+                    void commitExams(exams.filter((x) => x.code !== ex.code));
+                  }}
+                  className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-35"
+                  title={modifiable ? 'Xóa đề tự tạo' : 'Sản phẩm chung — không được xóa (chỉ Admin có quyền xóa)'}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       </div>
     </div>

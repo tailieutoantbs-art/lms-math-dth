@@ -151,3 +151,85 @@ export function getPermissionsForRole(role: UserRole, active = true): RolePermis
 export function isSelfRegisterRoleAllowed(role: UserRole): boolean {
   return SELF_REGISTER_ROLES.includes(role);
 }
+
+export function isStaffRole(role: UserRole): boolean {
+  return role === 'super_admin' || role === 'dept_head' || role === 'teacher' || role === 'assistant';
+}
+
+export interface ResourceOwnershipCheck {
+  isAuthenticated: boolean;
+  role: UserRole;
+  active?: boolean;
+  currentUid?: string | null;
+  ownerUid?: string | null;
+  isShared?: boolean;
+}
+
+/**
+ * Enforces school-wide shared asset protection:
+ * - Unauthenticated / locked users can NEVER modify or delete persisted resources.
+ * - `super_admin` has full control over both shared/system assets and personal assets.
+ * - Authorized teachers / dept_heads / assistants can ONLY edit or delete resources
+ *   they created themselves (`ownerUid === currentUid` and NOT `isShared`).
+ *   Shared/system resources (`isShared: true`, `ownerUid: 'system' | 'shared'`, or missing ownerUid)
+ *   are strictly read-only / clone-only for non-super-admins.
+ */
+export function canModifyOrDeleteResource({
+  isAuthenticated,
+  role,
+  active = true,
+  currentUid,
+  ownerUid,
+  isShared,
+}: ResourceOwnershipCheck): boolean {
+  if (!isAuthenticated || !active) return false;
+  if (role === 'super_admin') return true;
+  if (!isStaffRole(role)) return false;
+  if (isShared) return false;
+  const normalizedOwner = (ownerUid ?? '').trim();
+  if (!normalizedOwner || normalizedOwner === 'system' || normalizedOwner === 'shared') {
+    return false;
+  }
+  return Boolean(currentUid && normalizedOwner === currentUid);
+}
+
+export type ZoneAccessId =
+  | 'overview'
+  | 'system'
+  | 'authoring'
+  | 'exam-grading'
+  | 'student-lms'
+  | 'gamification-3d'
+  | 'video-stem'
+  | 'community';
+
+/**
+ * Zones accessible to unauthenticated visitors (Khách / Thí sinh tự do):
+ * - overview: public landing & info
+ * - exam-grading: free-candidate exam practice ONLY (no saving, no host/grading/answer tabs)
+ * - gamification-3d: free-play mode ONLY (no saving XP/Cloud, no Quest Studio/MC Host)
+ * - community: public open library, Q&A read-only, Oxyz 3D Lab, handbooks
+ * All privileged zones (`authoring`, `student-lms`, `video-stem`, `system`) strictly require login.
+ */
+export const GUEST_ALLOWED_ZONES: ReadonlyArray<ZoneAccessId> = [
+  'overview',
+  'exam-grading',
+  'gamification-3d',
+  'community',
+];
+
+export function canAccessZone(
+  zoneId: ZoneAccessId,
+  allowedRoles: ReadonlyArray<UserRole>,
+  isAuthenticated: boolean,
+  role: UserRole,
+  active = true
+): boolean {
+  if (!isAuthenticated) {
+    return GUEST_ALLOWED_ZONES.includes(zoneId);
+  }
+  if (!active) {
+    return zoneId === 'overview' || zoneId === 'community';
+  }
+  return allowedRoles.includes(role);
+}

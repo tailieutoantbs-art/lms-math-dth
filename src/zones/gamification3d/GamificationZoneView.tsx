@@ -26,29 +26,48 @@ const GAME_TABS: ReadonlyArray<ZoneTab<GameTab>> = [
 ];
 
 export function GamificationZoneView() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, isAuthenticated, isFreeCandidate, isStaff } = useAuth();
   const uid = firebaseUser?.uid ?? 'guest';
+
+  const visibleTabs = GAME_TABS.filter((t) => (t.id === 'quest-studio' ? isStaff : true));
 
   const [tab, setTab] = useState<GameTab>('multiverse');
   const [profile, setProfile] = useState<UnifiedRpgProfile>(() => createDefaultRpgProfile(uid));
 
   useEffect(() => {
+    if (!isStaff && tab === 'quest-studio') {
+      setTab('multiverse');
+    }
+  }, [isStaff, tab]);
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      // Thí sinh tự do: khởi tạo phiên chơi tạm thời, không nạp/lưu dữ liệu Cloud/Local
+      setProfile(createDefaultRpgProfile('guest'));
+      return;
+    }
     void loadRpgProfile(uid).then(setProfile);
-  }, [uid]);
+  }, [uid, isAuthenticated]);
 
   const handleUpdateProfile = (next: UnifiedRpgProfile) => {
     setProfile(next);
-    void saveRpgProfile(next);
+    if (isAuthenticated) {
+      void saveRpgProfile(next);
+    }
   };
 
   return (
     <div className="space-y-4">
       <ZoneHeader
         zone="gamification-3d"
-        eyebrow="Sân Chơi Tri Thức · Three.js & Game Show"
+        eyebrow={
+          isFreeCandidate
+            ? 'Sân Chơi Tự Do · Không Lưu XP / BXH'
+            : 'Sân Chơi Tri Thức · Three.js & Game Show'
+        }
         title="Vũ trụ Gamification 3D K1–K12 & Game Show Hội trường"
         subtitle="8 Thế giới 3D K5–K12 · Tiểu học 3D · 14 Game Lớp học · Thủ Thành 2D · Game Show QR & Boss Raid"
-        tabs={GAME_TABS}
+        tabs={visibleTabs}
         activeTab={tab}
         onTabChange={setTab}
         actions={
@@ -63,6 +82,12 @@ export function GamificationZoneView() {
         }
       />
 
+      {isFreeCandidate && (
+        <div className="tbs-card border-amber-500/40 bg-amber-500/12 px-4 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
+          🎯 <strong>Chế độ Chơi Tự Do (chưa đăng nhập):</strong> Điểm XP, Sao và tiến độ chỉ tính tạm trong phiên hiện tại, <strong>không lưu</strong> vào Cloud hay Bảng Vàng. Hãy đăng nhập tài khoản Học sinh để lưu thành tích!
+        </div>
+      )}
+
       {tab === 'multiverse' && (
         <Multiverse3DPanel profile={profile} onUpdateProfile={handleUpdateProfile} />
       )}
@@ -76,7 +101,7 @@ export function GamificationZoneView() {
         <ClassicAndQuestPanel mode="tower-flow" profile={profile} onUpdateProfile={handleUpdateProfile} />
       )}
       {tab === 'gameshow' && <GameShowBossRaidPanel />}
-      {tab === 'quest-studio' && (
+      {isStaff && tab === 'quest-studio' && (
         <ClassicAndQuestPanel mode="quest-studio" profile={profile} onUpdateProfile={handleUpdateProfile} />
       )}
     </div>

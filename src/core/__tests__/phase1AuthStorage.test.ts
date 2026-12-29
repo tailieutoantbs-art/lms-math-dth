@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { getPermissionsForRole, isSelfRegisterRoleAllowed } from '@core/auth/rbac';
+import {
+  canAccessZone,
+  canModifyOrDeleteResource,
+  getPermissionsForRole,
+  isSelfRegisterRoleAllowed,
+} from '@core/auth/rbac';
 import {
   getSparkUsagePercentages,
   loadDailyQuotaTelemetry,
@@ -64,6 +69,86 @@ describe('Phase 1 — SSO RBAC, 4-Layer Storage, GAS Bridge & Rich Media Math', 
     expect(isSelfRegisterRoleAllowed('teacher')).toBe(false);
     expect(isSelfRegisterRoleAllowed('dept_head')).toBe(false);
     expect(isSelfRegisterRoleAllowed('super_admin')).toBe(false);
+  });
+
+  it('enforces login-required zones for guests and teacher ownership vs shared assets', () => {
+    // Guests (unauthenticated / thí sinh tự do) can ONLY access overview, exam-grading, gamification-3d, community
+    expect(canAccessZone('overview', ['student', 'community'], false, 'community')).toBe(true);
+    expect(canAccessZone('exam-grading', ['teacher', 'student', 'community'], false, 'community')).toBe(true);
+    expect(canAccessZone('gamification-3d', ['teacher', 'student', 'community'], false, 'community')).toBe(true);
+    expect(canAccessZone('community', ['teacher', 'student', 'community'], false, 'community')).toBe(true);
+    expect(canAccessZone('authoring', ['super_admin', 'dept_head', 'teacher', 'assistant'], false, 'community')).toBe(false);
+    expect(canAccessZone('student-lms', ['super_admin', 'dept_head', 'teacher', 'student', 'parent'], false, 'community')).toBe(false);
+    expect(canAccessZone('video-stem', ['super_admin', 'dept_head', 'teacher'], false, 'community')).toBe(false);
+    expect(canAccessZone('system', ['super_admin', 'dept_head', 'teacher'], false, 'community')).toBe(false);
+
+    // Authorized teacher can access system/authoring/video-stem ONLY when authenticated
+    expect(canAccessZone('system', ['super_admin', 'dept_head', 'teacher'], true, 'teacher', true)).toBe(true);
+    expect(canAccessZone('system', ['super_admin', 'dept_head', 'teacher'], true, 'student', true)).toBe(false);
+    expect(canAccessZone('system', ['super_admin', 'dept_head', 'teacher'], true, 'teacher', false)).toBe(false);
+
+    // Ownership vs Shared Assets:
+    // 1. Super Admin can modify/delete shared & other teachers' assets
+    expect(
+      canModifyOrDeleteResource({
+        isAuthenticated: true,
+        role: 'super_admin',
+        currentUid: 'admin_1',
+        ownerUid: 'system',
+        isShared: true,
+      })
+    ).toBe(true);
+
+    // 2. Authorized teacher CANNOT modify/delete shared/system assets or another teacher's assets
+    expect(
+      canModifyOrDeleteResource({
+        isAuthenticated: true,
+        role: 'teacher',
+        currentUid: 'gv_A',
+        ownerUid: 'system',
+        isShared: true,
+      })
+    ).toBe(false);
+    expect(
+      canModifyOrDeleteResource({
+        isAuthenticated: true,
+        role: 'teacher',
+        currentUid: 'gv_A',
+        ownerUid: 'gv_B',
+        isShared: false,
+      })
+    ).toBe(false);
+
+    // 3. Authorized teacher CAN modify/delete assets they created themselves
+    expect(
+      canModifyOrDeleteResource({
+        isAuthenticated: true,
+        role: 'teacher',
+        currentUid: 'gv_A',
+        ownerUid: 'gv_A',
+        isShared: false,
+      })
+    ).toBe(true);
+
+    // 4. Unauthenticated guest or student can NEVER modify/delete persisted assets
+    expect(
+      canModifyOrDeleteResource({
+        isAuthenticated: false,
+        role: 'teacher',
+        currentUid: 'gv_A',
+        ownerUid: 'gv_A',
+        isShared: false,
+      })
+    ).toBe(false);
+    expect(
+      canModifyOrDeleteResource({
+        isAuthenticated: true,
+        role: 'student',
+        currentUid: 'hs_1',
+        ownerUid: 'hs_1',
+        isShared: false,
+      })
+    ).toBe(false);
   });
 
   it('performs incremental IndexedDB storage, strips secrets on backup export, and restores cleanly', async () => {

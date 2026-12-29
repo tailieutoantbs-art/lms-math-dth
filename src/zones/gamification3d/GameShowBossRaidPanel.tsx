@@ -29,9 +29,15 @@ import { MathText } from '@ui/MathText';
 type DeviceRole = 'mc' | 'led' | 'team' | 'audience' | 'boss-raid';
 
 export function GameShowBossRaidPanel() {
-  const { firebaseUser } = useAuth();
-  const [role, setRole] = useState<DeviceRole>('mc');
+  const { firebaseUser, isAuthenticated, isStaff } = useAuth();
+  const [role, setRole] = useState<DeviceRole>(isStaff ? 'mc' : 'boss-raid');
   const [grade, setGrade] = useState(12);
+
+  useEffect(() => {
+    if (!isStaff && (role === 'mc' || role === 'led')) {
+      setRole('boss-raid');
+    }
+  }, [isStaff, role]);
   const [myTeamIdx, setMyTeamIdx] = useState(0);
   const [raidStudentName, setRaidStudentName] = useState('Nguyễn Minh Anh');
   const [raidSaInput, setRaidSaInput] = useState('');
@@ -64,7 +70,9 @@ export function GameShowBossRaidPanel() {
 
   const commitState = (next: ArenaSessionState) => {
     setState(next);
-    void syncArenaState(next, firebaseUser?.uid);
+    if (isAuthenticated) {
+      void syncArenaState(next, firebaseUser?.uid);
+    }
   };
 
   const activeQ = questions[state.qIndex % Math.max(1, questions.length)] ?? null;
@@ -133,12 +141,16 @@ export function GameShowBossRaidPanel() {
         <div className="flex flex-wrap gap-1.5">
           {(
             [
-              { id: 'mc', label: 'MC Host Điều khiển', Icon: Radio },
-              { id: 'led', label: 'Màn LED Hội trường', Icon: Tv },
-              { id: 'team', label: 'Thiết bị 4 Đội', Icon: Users },
-              { id: 'audience', label: 'Khán giả (QR Thật)', Icon: QrCode },
-              { id: 'boss-raid', label: 'Boss Raid Cả lớp 40+ HS', Icon: Swords },
-            ] as const
+              ...(isStaff
+                ? [
+                    { id: 'mc' as const, label: 'MC Host Điều khiển', Icon: Radio },
+                    { id: 'led' as const, label: 'Màn LED Hội trường', Icon: Tv },
+                  ]
+                : []),
+              { id: 'team' as const, label: 'Thiết bị 4 Đội', Icon: Users },
+              { id: 'audience' as const, label: 'Khán giả (QR Thật)', Icon: QrCode },
+              { id: 'boss-raid' as const, label: 'Boss Raid Cả lớp 40+ HS', Icon: Swords },
+            ]
           ).map(({ id, label, Icon }) => (
             <button
               key={id}

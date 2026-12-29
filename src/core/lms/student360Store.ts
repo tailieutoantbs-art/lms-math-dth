@@ -33,6 +33,8 @@ export interface Student360Record {
   className: string;
   grade: number;
   teacherName: string;
+  ownerUid?: string;
+  isShared?: boolean;
   parentPhone: string;
   obstacleStage: 1 | 2 | 3 | 4;
   riskTags: string[];
@@ -141,6 +143,8 @@ export function createSeedStudent360List(): Student360Record[] {
       className: '12A1',
       grade: 12,
       teacherName: 'ThS. Đặng Thanh Hùng',
+      ownerUid: 'system',
+      isShared: true,
       parentPhone: '0909 *** 124',
       obstacleStage: computeObstacleStage(st1Mastery),
       riskTags: ['Mất gốc dấu ngoặc & HĐT', 'Dưới 5.0 kiểm tra GK1'],
@@ -179,6 +183,8 @@ export function createSeedStudent360List(): Student360Record[] {
       className: '12A1',
       grade: 12,
       teacherName: 'ThS. Đặng Thanh Hùng',
+      ownerUid: 'system',
+      isShared: true,
       parentPhone: '0918 *** 552',
       obstacleStage: computeObstacleStage(st2Mastery),
       riskTags: ['Chậm trình bày Tự luận'],
@@ -216,6 +222,8 @@ export function createSeedStudent360List(): Student360Record[] {
       className: '12A1',
       grade: 12,
       teacherName: 'ThS. Đặng Thanh Hùng',
+      ownerUid: 'system',
+      isShared: true,
       parentPhone: '0903 *** 889',
       obstacleStage: computeObstacleStage(st3Mastery),
       riskTags: [],

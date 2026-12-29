@@ -30,7 +30,7 @@ const CATEGORY_LABELS: Record<LibraryCategory, string> = {
 };
 
 export function OpenLibraryPanel({ onCloneToAuthoring }: OpenLibraryPanelProps) {
-  const { profile } = useAuth();
+  const { profile, isAuthenticated } = useAuth();
   const [items, setItems] = useState<CommunityResource[]>([]);
   const [gradeFilter, setGradeFilter] = useState<'ALL' | number>('ALL');
   const [bookFilter, setBookFilter] = useState<'ALL' | TextbookSeries>('ALL');
@@ -153,10 +153,18 @@ export function OpenLibraryPanel({ onCloneToAuthoring }: OpenLibraryPanelProps) 
 
         <button
           type="button"
-          onClick={() => setShowPublish((v) => !v)}
-          className="tbs-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2"
+          disabled={!isAuthenticated}
+          onClick={() => {
+            if (!isAuthenticated) {
+              flash('🔒 Vui lòng đăng nhập tài khoản để chia sẻ Học liệu Mở.');
+              return;
+            }
+            setShowPublish((v) => !v);
+          }}
+          className="tbs-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 disabled:cursor-not-allowed disabled:opacity-50"
+          title={isAuthenticated ? 'Chia sẻ Học liệu Mở' : 'Đăng nhập để chia sẻ học liệu'}
         >
-          <Plus className="h-3.5 w-3.5" /> Chia sẻ Học liệu Mở
+          <Plus className="h-3.5 w-3.5" /> {isAuthenticated ? 'Chia sẻ Học liệu Mở' : '🔒 Đăng nhập để chia sẻ'}
         </button>
       </div>
 

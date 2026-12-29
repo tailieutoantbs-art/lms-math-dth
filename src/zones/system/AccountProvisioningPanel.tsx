@@ -14,6 +14,8 @@ import {
   Users,
 } from 'lucide-react';
 import { assetUrl } from '@core/assetUrl';
+import { useAuth } from '@core/auth/AuthContext';
+import { canModifyOrDeleteResource } from '@core/auth/rbac';
 import {
   exportProvisionedStudentsCsv,
   generateTempPassword,
@@ -30,7 +32,18 @@ import {
 import { setStoredTeacherPin } from '@core/lms/student360Store';
 
 export function AccountProvisioningPanel() {
+  const { firebaseUser, profile, isAuthenticated, isAccountActive, effectiveRole, isSuperAdmin } = useAuth();
   const [subView, setSubView] = useState<'students' | 'teachers'>('students');
+
+  const canModifyStudent = (s: ProvisionedStudentAccount) =>
+    canModifyOrDeleteResource({
+      isAuthenticated,
+      role: effectiveRole,
+      active: isAccountActive,
+      currentUid: firebaseUser?.uid,
+      ownerUid: s.ownerUid,
+      isShared: s.isShared,
+    });
   const [students, setStudents] = useState<ProvisionedStudentAccount[]>([]);
   const [teachers, setTeachers] = useState<AuthorizedTeacherAccount[]>([]);
   const [search, setSearch] = useState('');
@@ -89,6 +102,11 @@ export function AccountProvisioningPanel() {
     e.preventDefault();
     if (!stuName.trim()) return;
     const id = (stuId.trim() || `TBS${String(students.length + 101)}`).toUpperCase();
+    const existing = students.find((s) => s.id === id);
+    if (existing && !canModifyStudent(existing)) {
+      flash(`🔒 Mã HS ${id} thuộc danh sách chung hoặc của GV khác — không thể ghi đè! Hãy nhập Mã HS khác.`);
+      return;
+    }
     const cls = stuClass.trim().toUpperCase() || '12A1';
     const created: ProvisionedStudentAccount = {
       id,
@@ -99,6 +117,9 @@ export function AccountProvisioningPanel() {
       mustChangePassword: true,
       active: true,
       createdAt: Date.now(),
+      ownerUid: firebaseUser?.uid ?? 'local',
+      ownerName: profile?.displayName || firebaseUser?.email || 'Giáo viên',
+      isShared: false,
     };
     await commitStudents([created, ...students.filter((s) => s.id !== id)]);
     setStuId('');
@@ -116,9 +137,26 @@ export function AccountProvisioningPanel() {
       return;
     }
     const map = new Map(students.map((s) => [s.id, s]));
-    for (const s of parsed) map.set(s.id, s);
+    let added = 0;
+    let skippedShared = 0;
+    for (const s of parsed) {
+      const prev = map.get(s.id);
+      if (prev && !canModifyStudent(prev)) {
+        skippedShared++;
+        continue;
+      }
+      map.set(s.id, {
+        ...s,
+        ownerUid: firebaseUser?.uid ?? 'local',
+        ownerName: profile?.displayName || firebaseUser?.email || 'Giáo viên',
+        isShared: false,
+      });
+      added++;
+    }
     await commitStudents(Array.from(map.values()));
-    flash(`Đã cấp & cập nhật hàng loạt ${parsed.length} tài khoản Học sinh từ CSV!`);
+    flash(
+      `Đã cấp & cập nhật ${added} tài khoản Học sinh của bạn từ CSV${skippedShared > 0 ? ` (bỏ qua ${skippedShared} mã thuộc danh sách chung/GV khác)` : ''}!`
+    );
     e.target.value = '';
   };
 
@@ -136,6 +174,10 @@ export function AccountProvisioningPanel() {
 
   const handleAddTeacher = async (e: FormEvent) => {
     e.preventDefault();
+    if (!isSuperAdmin) {
+      flash('🔒 Danh sách Giáo viên toàn trường là dữ liệu chung — chỉ Super Admin mới được thêm/sửa/xóa.');
+      return;
+    }
     const em = tEmail.trim().toLowerCase();
     if (!em.includes('@')) return;
     const created: AuthorizedTeacherAccount = {
@@ -153,6 +195,11 @@ export function AccountProvisioningPanel() {
   };
 
   const handleImportTeachersCsv = async (e: ChangeEvent<HTMLInputElement>) => {
+    if (!isSuperAdmin) {
+      flash('🔒 Chỉ Super Admin mới được nhập danh sách Giáo viên toàn trường.');
+      e.target.value = '';
+      return;
+    }
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
@@ -268,9 +315,17 @@ export function AccountProvisioningPanel() {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredStudents.map((s) => (
+                  {filteredStudents.map((s) => {
+                    const modifiable = canModifyStudent(s);
+                    const isSharedStu = s.isShared || !s.ownerUid || s.ownerUid === 'system';
+                    return (
                     <tr key={s.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                      <td className="tbs-mono py-2.5 pr-2 font-bold">{s.id}</td>
+                      <td className="tbs-mono py-2.5 pr-2 font-bold">
+                        {s.id}
+                        <div className="mt-0.5 font-sans text-[10px] font-semibold" style={{ color: isSharedStu ? '#0284c7' : '#059669' }}>
+                          {isSharedStu ? '🌐 Chung' : s.ownerUid === firebaseUser?.uid ? '👤 Của tôi' : `👤 ${s.ownerName || 'GV khác'}`}
+                        </div>
+                      </td>
                       <td className="py-2.5 pr-2 font-semibold">{s.name}</td>
                       <td className="py-2.5 pr-2">{s.className} (K{s.grade})</td>
                       <td className="tbs-mono py-2.5 pr-2 font-bold text-indigo-600 dark:text-sky-300">
@@ -288,42 +343,51 @@ export function AccountProvisioningPanel() {
                         <div className="inline-flex gap-1">
                           <button
                             type="button"
+                            disabled={!modifiable}
                             onClick={() => {
+                              if (!modifiable) return;
                               const nextPw = generateTempPassword('TBS');
                               void commitStudents(
                                 students.map((x) => (x.id === s.id ? { ...x, tempPassword: nextPw, mustChangePassword: true } : x))
                               );
                               flash(`Đã đặt lại MK tạm cho ${s.id}: ${nextPw}`);
                             }}
-                            title="Cấp lại mật khẩu tạm"
-                            className="rounded-lg p-1.5 hover:opacity-80"
+                            title={modifiable ? 'Cấp lại mật khẩu tạm' : 'Danh sách chung / GV khác — không thể sửa'}
+                            className="rounded-lg p-1.5 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-35"
                             style={{ background: 'var(--bg-surface-2)' }}
                           >
                             <RefreshCw className="h-3.5 w-3.5 text-sky-500" />
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
-                              void commitStudents(students.map((x) => (x.id === s.id ? { ...x, active: !x.active } : x)))
-                            }
-                            title={s.active ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
-                            className="rounded-lg p-1.5 hover:opacity-80"
+                            disabled={!modifiable}
+                            onClick={() => {
+                              if (!modifiable) return;
+                              void commitStudents(students.map((x) => (x.id === s.id ? { ...x, active: !x.active } : x)));
+                            }}
+                            title={modifiable ? (s.active ? 'Khóa tài khoản' : 'Mở khóa tài khoản') : 'Danh sách chung / GV khác — không thể khóa'}
+                            className="rounded-lg p-1.5 hover:opacity-80 disabled:cursor-not-allowed disabled:opacity-35"
                             style={{ background: 'var(--bg-surface-2)' }}
                           >
                             {s.active ? <Lock className="h-3.5 w-3.5 text-amber-500" /> : <Unlock className="h-3.5 w-3.5 text-emerald-500" />}
                           </button>
                           <button
                             type="button"
-                            onClick={() => void commitStudents(students.filter((x) => x.id !== s.id))}
-                            title="Xóa tài khoản"
-                            className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
+                            disabled={!modifiable}
+                            onClick={() => {
+                              if (!modifiable) return;
+                              void commitStudents(students.filter((x) => x.id !== s.id));
+                            }}
+                            title={modifiable ? 'Xóa tài khoản HS tự tạo' : 'Danh sách chung / GV khác — không thể xóa'}
+                            className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10 disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -335,12 +399,19 @@ export function AccountProvisioningPanel() {
           <div className="tbs-card space-y-3.5 p-5 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold">Danh sách Giáo viên Được Cấp quyền (Google OAuth)</h3>
-              <label className="tbs-btn-emerald inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs">
-                <Upload className="h-3.5 w-3.5" /> Nhập GV từ CSV
-                <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => void handleImportTeachersCsv(e)} />
-              </label>
+              {isSuperAdmin ? (
+                <label className="tbs-btn-emerald inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs">
+                  <Upload className="h-3.5 w-3.5" /> Nhập GV từ CSV
+                  <input type="file" accept=".csv,.txt" className="hidden" onChange={(e) => void handleImportTeachersCsv(e)} />
+                </label>
+              ) : (
+                <span className="rounded-full bg-sky-500/15 px-2.5 py-1 text-[11px] font-bold text-sky-600 dark:text-sky-300">
+                  🌐 Dữ liệu chung (Chỉ Super Admin chỉnh sửa)
+                </span>
+              )}
             </div>
 
+            {isSuperAdmin && (
             <form onSubmit={(e) => void handleAddTeacher(e)} className="grid gap-2 sm:grid-cols-5">
               <input type="email" required value={tEmail} onChange={(e) => setTEmail(e.target.value)} placeholder="Email Google GV *" className="rounded-xl px-3 py-2" style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }} />
               <input value={tName} onChange={(e) => setTName(e.target.value)} placeholder="Họ tên Giáo viên" className="rounded-xl px-3 py-2" style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }} />
@@ -354,6 +425,7 @@ export function AccountProvisioningPanel() {
                 <Plus className="h-3.5 w-3.5" /> Cấp quyền GV
               </button>
             </form>
+            )}
 
             <div className="space-y-2">
               {teachers.map((t) => (
@@ -365,16 +437,20 @@ export function AccountProvisioningPanel() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={() =>
-                        void commitTeachers(teachers.map((x) => (x.email === t.email ? { ...x, active: !x.active } : x)))
-                      }
-                      className={`rounded-lg px-2.5 py-1 font-bold ${t.active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500'}`}
+                      disabled={!isSuperAdmin}
+                      onClick={() => {
+                        if (!isSuperAdmin) return;
+                        void commitTeachers(teachers.map((x) => (x.email === t.email ? { ...x, active: !x.active } : x)));
+                      }}
+                      className={`rounded-lg px-2.5 py-1 font-bold disabled:cursor-not-allowed disabled:opacity-60 ${t.active ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/15 text-rose-500'}`}
                     >
                       {t.active ? 'Đang kích hoạt' : 'Tạm khóa'}
                     </button>
-                    <button type="button" onClick={() => void commitTeachers(teachers.filter((x) => x.email !== t.email))} className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    {isSuperAdmin && (
+                      <button type="button" onClick={() => void commitTeachers(teachers.filter((x) => x.email !== t.email))} className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10" title="Xóa giáo viên">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}

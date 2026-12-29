@@ -15,6 +15,9 @@ export interface ProvisionedStudentAccount {
   mustChangePassword: boolean;
   active: boolean;
   createdAt: number;
+  ownerUid?: string;
+  ownerName?: string;
+  isShared?: boolean;
 }
 
 export interface AuthorizedTeacherAccount {
@@ -45,9 +48,9 @@ export function generateTempPassword(prefix = 'TBS'): string {
 }
 
 export const SEED_PROVISIONED_STUDENTS: ProvisionedStudentAccount[] = [
-  { id: 'TBS1201', name: 'Nguyễn Minh Anh', className: '12A1', grade: 12, tempPassword: 'TBS-K7M2P9', mustChangePassword: false, active: true, createdAt: Date.now() - 86400000 * 3 },
-  { id: 'TBS1202', name: 'Trần Gia Bảo', className: '12A1', grade: 12, tempPassword: 'TBS-R4N8Q3', mustChangePassword: true, active: true, createdAt: Date.now() - 86400000 * 2 },
-  { id: 'TBS1001', name: 'Lê Hoàng Khang', className: '10A2', grade: 10, tempPassword: 'TBS-W9H5C2', mustChangePassword: true, active: true, createdAt: Date.now() - 86400000 },
+  { id: 'TBS1201', name: 'Nguyễn Minh Anh', className: '12A1', grade: 12, tempPassword: 'TBS-K7M2P9', mustChangePassword: false, active: true, createdAt: Date.now() - 86400000 * 3, ownerUid: 'system', ownerName: 'Danh sách chung TBS', isShared: true },
+  { id: 'TBS1202', name: 'Trần Gia Bảo', className: '12A1', grade: 12, tempPassword: 'TBS-R4N8Q3', mustChangePassword: true, active: true, createdAt: Date.now() - 86400000 * 2, ownerUid: 'system', ownerName: 'Danh sách chung TBS', isShared: true },
+  { id: 'TBS1001', name: 'Lê Hoàng Khang', className: '10A2', grade: 10, tempPassword: 'TBS-W9H5C2', mustChangePassword: true, active: true, createdAt: Date.now() - 86400000, ownerUid: 'system', ownerName: 'Danh sách chung TBS', isShared: true },
 ];
 
 export const SEED_AUTHORIZED_TEACHERS: AuthorizedTeacherAccount[] = [

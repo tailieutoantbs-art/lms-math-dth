@@ -20,12 +20,16 @@ import {
   subscribeAuthState,
   type RegisterInput,
 } from './authService';
-import { getPermissionsForRole, type RolePermissions } from './rbac';
+import { getPermissionsForRole, isStaffRole, type RolePermissions } from './rbac';
 
 interface AuthContextValue {
   firebaseUser: User | null;
   profile: UnifiedUser | null;
   isAuthenticated: boolean;
+  isAccountActive: boolean;
+  isFreeCandidate: boolean;
+  isStaff: boolean;
+  isSuperAdmin: boolean;
   effectiveRole: UserRole;
   permissions: RolePermissions;
   previewRole: UserRole | null;
@@ -46,7 +50,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UnifiedUser | null>(null);
-  const [previewRole, setPreviewRoleState] = useState<UserRole | null>('teacher');
+  const [previewRole, setPreviewRoleState] = useState<UserRole | null>(null);
   const [loading, setLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
 
@@ -88,21 +92,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     (firebaseUser?.email ?? '').trim().toLowerCase() === 'tailieutoantbs@gmail.com' &&
     profile?.active !== false;
 
-  // When authenticated, server role from /user_roles/{uid} is authoritative,
-  // with verified owner bootstrap fallback so the system owner is never locked out of UI zones.
-  const canUsePreview = !isAuthenticated || profile?.role === 'super_admin' || isOwnerEmail;
-  const effectiveRole: UserRole =
-    canUsePreview && previewRole
+  // STRICT SECURITY: Only an authenticated super_admin (or verified system owner)
+  // may preview other UI roles. Unauthenticated visitors ALWAYS stay in guest/free-candidate mode.
+  const canUsePreview = isAuthenticated && (profile?.role === 'super_admin' || isOwnerEmail);
+  const effectiveRole: UserRole = !isAuthenticated
+    ? 'community'
+    : canUsePreview && previewRole
       ? previewRole
       : isOwnerEmail
         ? 'super_admin'
-        : profile?.role ?? (isAuthenticated ? 'community' : 'teacher');
+        : profile?.role ?? 'community';
 
   const isAccountActive = isAuthenticated ? profile?.active !== false : true;
+  const isFreeCandidate = !isAuthenticated;
+  const isStaff = isAuthenticated && isAccountActive && isStaffRole(effectiveRole);
+  const isSuperAdmin = isAuthenticated && isAccountActive && effectiveRole === 'super_admin';
 
   const permissions = useMemo(
-    () => getPermissionsForRole(effectiveRole, isAccountActive),
-    [effectiveRole, isAccountActive]
+    () => getPermissionsForRole(effectiveRole, isAuthenticated && isAccountActive),
+    [effectiveRole, isAuthenticated, isAccountActive]
   );
 
   const setPreviewRole = useCallback(
@@ -171,7 +179,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signOutSSO(firebaseUser?.uid, firebaseUser?.email ?? undefined);
     setFirebaseUser(null);
     setProfile(null);
-    setPreviewRoleState('teacher');
+    setPreviewRoleState(null);
   }, [firebaseUser]);
 
   const value = useMemo<AuthContextValue>(
@@ -179,6 +187,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       firebaseUser,
       profile,
       isAuthenticated,
+      isAccountActive,
+      isFreeCandidate,
+      isStaff,
+      isSuperAdmin,
       effectiveRole,
       permissions,
       previewRole: canUsePreview ? previewRole : null,
@@ -197,6 +209,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       firebaseUser,
       profile,
       isAuthenticated,
+      isAccountActive,
+      isFreeCandidate,
+      isStaff,
+      isSuperAdmin,
       effectiveRole,
       permissions,
       canUsePreview,

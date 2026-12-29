@@ -71,7 +71,7 @@ export function ExamRoomPanel({
   onAddSubmissions,
   onSelectManagedExam,
 }: ExamRoomPanelProps) {
-  const { firebaseUser, isAuthenticated } = useAuth();
+  const { firebaseUser, profile, isAuthenticated, isFreeCandidate, isStaff } = useAuth();
   const [roomCode, setRoomCode] = useState(
     initialRoomCode?.trim() ? initialRoomCode.trim().toUpperCase() : 'T12-GK1'
   );
@@ -129,6 +129,12 @@ export function ExamRoomPanel({
       }
     });
   }, [initialRoomCode]);
+
+  useEffect(() => {
+    if (profile?.displayName && !studentName.trim()) {
+      setStudentName(profile.displayName);
+    }
+  }, [profile?.displayName, studentName]);
 
   useEffect(() => {
     if (initialRoomCode && initialRoomCode.trim()) {
@@ -417,7 +423,10 @@ export function ExamRoomPanel({
     };
 
     setLastResult(record);
-    onAddSubmissions([record]);
+    // Thí sinh tự do (chưa đăng nhập) chỉ xem điểm & lời giải tại chỗ, KHÔNG lưu vào Sổ điểm / Cloud
+    if (isAuthenticated) {
+      onAddSubmissions([record]);
+    }
     setRunnerMode('result');
   };
 
@@ -812,7 +821,16 @@ export function ExamRoomPanel({
       <div className="space-y-5">
         <div className="tbs-card mx-auto max-w-3xl space-y-4 p-6 text-center">
           <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
-          <h2 className="text-xl font-extrabold">Đã nộp bài &amp; Ghi nhận vào Sổ điểm!</h2>
+          <h2 className="text-xl font-extrabold">
+            {isFreeCandidate
+              ? 'Hoàn thành bài thi (Chế độ Thí sinh tự do)!'
+              : 'Đã nộp bài & Ghi nhận vào Sổ điểm!'}
+          </h2>
+          {isFreeCandidate && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/12 px-4 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
+              🎯 Bạn đang làm bài ở chế độ <strong>Thí sinh tự do (chưa đăng nhập)</strong>. Điểm số và lời giải chi tiết chỉ hiển thị tạm thời, <strong>KHÔNG lưu</strong> vào Sổ điểm hay Hồ sơ 360°. Hãy đăng nhập tài khoản Học sinh để lưu kết quả cho các lần thi sau.
+            </div>
+          )}
           <div className="text-sm" style={{ color: 'var(--text-secondary)' }}>
             {lastResult.name} ({lastResult.className} · SBD {lastResult.sbd} · Mã đề {lastResult.examCode})
           </div>
@@ -1027,8 +1045,9 @@ export function ExamRoomPanel({
 
   // ===================== HOST & STUDENT LAUNCHER VIEW =====================
   return (
-    <div className="grid gap-4 lg:grid-cols-5">
-      {/* Left: Teacher Room Publisher + Real Scannable QR */}
+    <div className={isStaff ? 'grid gap-4 lg:grid-cols-5' : 'mx-auto max-w-2xl'}>
+      {/* Left: Teacher Room Publisher + Real Scannable QR (ONLY for authorized staff) */}
+      {isStaff && (
       <div className="tbs-card space-y-4 p-5 lg:col-span-3">
         <div className="flex items-center justify-between gap-2">
           <div>
@@ -1171,14 +1190,24 @@ export function ExamRoomPanel({
           </div>
         </div>
       </div>
+      )}
 
       {/* Right: Direct Interactive Student Exam Launcher (v4-unified parity) */}
-      <div className="tbs-card space-y-4 p-5 lg:col-span-2">
+      <div className={`tbs-card space-y-4 p-5 ${isStaff ? 'lg:col-span-2' : ''}`}>
         <div>
           <h3 className="text-base font-extrabold">Phần Thi của Học Sinh (Tự Luyện &amp; Thi Nghiêm Túc)</h3>
           <p className="mt-1 text-xs" style={{ color: 'var(--text-muted)' }}>
             Chọn đề từ Kho Đề Đã Xuất Bản hoặc làm ngay đề đang nạp: <strong>{examTitle}</strong> ({questions.length} câu).
           </p>
+          {isFreeCandidate ? (
+            <div className="mt-2.5 rounded-xl border border-amber-500/40 bg-amber-500/12 px-3 py-2 text-[11.5px] font-semibold text-amber-800 dark:text-amber-200">
+              🎯 <strong>Chế độ Thí sinh tự do (chưa đăng nhập):</strong> Bạn có thể làm bài và xem điểm ngay, nhưng kết quả <strong>không được lưu</strong>. Đăng nhập tài khoản để lưu điểm và bảng thành tích.
+            </div>
+          ) : (
+            <div className="mt-2.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+              ✅ Đã đăng nhập — Kết quả bài thi sẽ được lưu tự động vào Sổ điểm.
+            </div>
+          )}
         </div>
 
         <div className="space-y-2.5 text-xs">

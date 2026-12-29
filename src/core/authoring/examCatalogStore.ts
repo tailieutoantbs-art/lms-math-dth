@@ -17,6 +17,9 @@ export interface ManagedExamRecord {
   tex: string;
   questionCount: number;
   updatedAt: number;
+  ownerUid?: string;
+  ownerName?: string;
+  isShared?: boolean;
 }
 
 const CATALOG_KV_KEY = 'tbs_managed_exam_catalog_v4';
@@ -32,6 +35,9 @@ export const SEED_MANAGED_EXAMS: ManagedExamRecord[] = [
     status: 'open',
     questionCount: 3,
     updatedAt: Date.now() - 3600_000 * 4,
+    ownerUid: 'system',
+    ownerName: 'Kho Đề Chung TBS',
+    isShared: true,
     tex: `\\begin{ex}%[T12C01B01-NB-MC-001]
 Cho hàm số $y = x^3 - 3x + 2$. Số điểm cực trị của hàm số đã cho là
 \\choice
@@ -75,6 +81,9 @@ Tính giá trị tích phân $I = \\int_0^2 3x^2\\dx$.
     status: 'open',
     questionCount: 2,
     updatedAt: Date.now() - 3600_000 * 12,
+    ownerUid: 'system',
+    ownerName: 'Kho Đề Chung TBS',
+    isShared: true,
     tex: `\\begin{ex}%[T09C06B02-TH-MC-901]
 Tổng hai nghiệm của phương trình $x^2 - 7x + 10 = 0$ là
 \\choice

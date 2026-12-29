@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   ClipboardCheck,
@@ -6,6 +6,7 @@ import {
   Radio,
   ScanLine,
 } from 'lucide-react';
+import { useAuth } from '@core/auth/AuthContext';
 import { parseExTestDocument } from '@core/authoring/exTestParser';
 import {
   DEFAULT_SCORING_CONFIG,
@@ -49,9 +50,16 @@ export function ExamGradingZoneView({
   onChangeStudents,
   onSelectManagedExam,
 }: ExamGradingZoneViewProps) {
+  const { isStaff, isFreeCandidate } = useAuth();
   const [tab, setTab] = useState<ExamGradingTab>('room');
   const [scoringConfig, setScoringConfig] = useState<ScoringConfig>(DEFAULT_SCORING_CONFIG);
   const [activeCode, setActiveCode] = useState('101');
+
+  useEffect(() => {
+    if (!isStaff && tab !== 'room') {
+      setTab('room');
+    }
+  }, [isStaff, tab]);
 
   const parsedQuestions = useMemo(() => parseExTestDocument(examTex), [examTex]);
 
@@ -81,26 +89,39 @@ export function ExamGradingZoneView({
     (s) => s.status === 'graded' && (s.flags.length > 0 || s.confidence < 0.75)
   ).length;
 
-  const examTabs = useMemo(
-    () => [
+  const examTabs = useMemo(() => {
+    if (!isStaff) {
+      return [{ id: 'room' as const, label: 'Phòng thi Học sinh', Icon: Radio }];
+    }
+    return [
       { id: 'room' as const, label: 'Phòng thi & QR thật', Icon: Radio },
       { id: 'presentation' as const, label: 'Trình chiếu Pro', Icon: Presentation },
       { id: 'omr-ai' as const, label: 'Phiếu OMR & Chấm AI', Icon: ScanLine },
       { id: 'scoreboard' as const, label: 'Sổ điểm', Icon: ClipboardCheck, badge: flaggedBadge > 0 ? flaggedBadge : undefined },
       { id: 'ctt' as const, label: 'Phân tích CTT', Icon: BarChart3 },
-    ],
-    [flaggedBadge]
-  );
+    ];
+  }, [flaggedBadge, isStaff]);
 
   return (
     <div className="space-y-4">
       <ZoneHeader
         zone="exam-grading"
-        eyebrow="Khảo Thí & Chấm Bài · OMR + AI Vision"
-        title="Phòng thi, Trình chiếu Pro & Chấm bài Lai OMR + AI"
+        eyebrow={
+          isStaff
+            ? 'Khảo Thí & Chấm Bài · OMR + AI Vision'
+            : isFreeCandidate
+              ? 'Phòng Thi Tự Do · Không Lưu Kết Quả'
+              : 'Phòng Thi Học Sinh · Lưu Kết Quả Tự Động'
+        }
+        title={isStaff ? 'Phòng thi, Trình chiếu Pro & Chấm bài Lai OMR + AI' : 'Phòng thi Trực tuyến & Tự luyện CV 7991'}
         subtitle={
           <>
-            Đề đang nạp: <strong>{examTitle}</strong> ({parsedQuestions.length} câu hỏi) · Liên thông trực tiếp từ Studio GV
+            Đề đang nạp: <strong>{examTitle}</strong> ({parsedQuestions.length} câu hỏi)
+            {isStaff
+              ? ' · Liên thông trực tiếp từ Studio GV'
+              : isFreeCandidate
+                ? ' · Chế độ Thí sinh tự do (kết quả không lưu — đăng nhập để lưu điểm)'
+                : ' · Kết quả bài thi sẽ được ghi nhận vào tài khoản của bạn'}
           </>
         }
         tabs={examTabs}
@@ -119,14 +140,14 @@ export function ExamGradingZoneView({
           onSelectManagedExam={onSelectManagedExam}
         />
       )}
-      {tab === 'presentation' && (
+      {isStaff && tab === 'presentation' && (
         <PresentationPanel
           examTitle={examTitle}
           questions={parsedQuestions}
           studentNames={students.map((s) => s.name)}
         />
       )}
-      {tab === 'omr-ai' && (
+      {isStaff && tab === 'omr-ai' && (
         <OmrAiGradingPanel
           examTitle={examTitle}
           codeKeys={codeKeys}
@@ -137,7 +158,7 @@ export function ExamGradingZoneView({
           onAddSubmissions={handleAddSubmissions}
         />
       )}
-      {tab === 'scoreboard' && (
+      {isStaff && tab === 'scoreboard' && (
         <ScoreboardPanel
           students={students}
           scoringConfig={scoringConfig}
@@ -145,7 +166,7 @@ export function ExamGradingZoneView({
           onImportRoster={handleAddSubmissions}
         />
       )}
-      {tab === 'ctt' && <CttAnalyticsPanel examTitle={examTitle} students={students} />}
+      {isStaff && tab === 'ctt' && <CttAnalyticsPanel examTitle={examTitle} students={students} />}
     </div>
   );
 }

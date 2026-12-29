@@ -158,12 +158,8 @@ export function OverviewDashboard({
   onLaunchExamCode,
   zone2Grades = [],
 }: OverviewDashboardProps) {
-  const { effectiveRole } = useAuth();
-  const isTeacher =
-    effectiveRole === 'super_admin' ||
-    effectiveRole === 'dept_head' ||
-    effectiveRole === 'teacher' ||
-    effectiveRole === 'assistant';
+  const { isAuthenticated, isStaff, isFreeCandidate } = useAuth();
+  const isTeacher = isAuthenticated && isStaff;
 
   const [portalTab, setPortalTab] = useState<PortalSubTab>('home');
   const [manifest, setManifest] = useState<BankQStaticManifest | null>(null);
@@ -562,7 +558,7 @@ export function OverviewDashboard({
                 </div>
               </div>
               <button type="button" onClick={() => onOpenZone('authoring')} className="tbs-btn-card w-full">
-                Mở Ngân Hàng &amp; Studio GV <ArrowRight className="h-4 w-4" />
+                {isTeacher ? 'Mở Ngân Hàng & Studio GV' : '🔒 Đăng nhập GV để mở Studio'} <ArrowRight className="h-4 w-4" />
               </button>
             </Tilt3D>
 
@@ -586,7 +582,7 @@ export function OverviewDashboard({
                 </p>
               </div>
               <button type="button" onClick={() => onOpenZone('student-lms')} className="tbs-btn-card w-full">
-                Mở Quản Trị HS 360° &amp; Vá Gốc <ArrowRight className="h-4 w-4" />
+                {isAuthenticated ? 'Mở Quản Trị HS 360° & Vá Gốc' : '🔒 Đăng nhập để mở HS 360°'} <ArrowRight className="h-4 w-4" />
               </button>
             </Tilt3D>
 
@@ -610,7 +606,7 @@ export function OverviewDashboard({
                 </p>
               </div>
               <button type="button" onClick={() => onOpenZone('video-stem')} className="tbs-btn-card w-full">
-                Mở Xưởng Video STEM <ArrowRight className="h-4 w-4" />
+                {isTeacher ? 'Mở Xưởng Video STEM' : '🔒 Đăng nhập GV để mở Video STEM'} <ArrowRight className="h-4 w-4" />
               </button>
             </Tilt3D>
 
@@ -640,11 +636,16 @@ export function OverviewDashboard({
                   Cộng Đồng &amp; Oxyz
                 </button>
                 <button type="button" onClick={() => onOpenZone('system')} className="tbs-btn-card is-ghost px-3 text-[12.5px]">
-                  <Database className="h-3.5 w-3.5" /> Admin Cloud
+                  <Database className="h-3.5 w-3.5" /> {isTeacher ? 'Admin Cloud' : '🔒 Admin'}
                 </button>
               </div>
             </Tilt3D>
           </div>
+          {isFreeCandidate && (
+            <div className="tbs-card border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs font-semibold text-amber-800 dark:text-amber-200">
+              🎯 <strong>Bạn đang xem ở chế độ Khách / Thí sinh tự do:</strong> Bạn có thể vào <strong>Phòng Thi</strong> &amp; <strong>Vũ Trụ Game 3D</strong> để trải nghiệm ngay (không lưu kết quả). Để lưu điểm hoặc truy cập khu vực Giáo viên / Quản trị, vui lòng bấm <strong>Đăng nhập</strong> ở góc trên bên phải.
+            </div>
+          )}
         </div>
       )}
 

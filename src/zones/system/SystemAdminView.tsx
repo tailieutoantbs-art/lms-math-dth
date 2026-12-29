@@ -57,7 +57,7 @@ import {
 type AdminTab = 'accounts' | 'rbac' | 'storage' | 'sheets' | 'backup';
 
 export function SystemAdminView() {
-  const { firebaseUser, profile, isAuthenticated, permissions, refreshProfile } = useAuth();
+  const { firebaseUser, profile, isAuthenticated, isSuperAdmin, permissions, refreshProfile } = useAuth();
   const [tab, setTab] = useState<AdminTab>('accounts');
 
   // RBAC state
@@ -179,6 +179,10 @@ export function SystemAdminView() {
   };
 
   const handleSaveCdn = async () => {
+    if (!isSuperAdmin) {
+      setStorageMsg('🔒 Cấu hình Cloudflare R2 dùng chung toàn trường — chỉ Super Admin mới được thay đổi.');
+      return;
+    }
     saveMediaCdnSettings(cdnCfg);
     setStorageMsg('Đã lưu cấu hình Cloudflare R2 / Media CDN.');
     await logSecurityAudit({
@@ -191,6 +195,10 @@ export function SystemAdminView() {
   };
 
   const handleSaveSheets = () => {
+    if (!isSuperAdmin) {
+      setGasStatus({ kind: 'err', text: '🔒 Cấu hình Google Sheets & API_SECRET dùng chung toàn trường — chỉ Super Admin mới được thay đổi.' });
+      return;
+    }
     saveSheetsSyncConfig(sheetsCfg);
     setGasStatus({ kind: 'ok', text: 'Đã lưu cấu hình Google Sheets & Apps Script.' });
   };
@@ -246,10 +254,11 @@ export function SystemAdminView() {
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text()) as WorkspaceBackupBundle;
-      const res = await restoreWorkspaceBackup(parsed, restoreMode);
+      const effectiveMode = isSuperAdmin ? restoreMode : 'merge';
+      const res = await restoreWorkspaceBackup(parsed, effectiveMode);
       setBackupMsg({
         kind: 'ok',
-        text: `Đã khôi phục (${restoreMode === 'merge' ? 'Gộp' : 'Ghi đè'}): ${res.questionsRestored} câu hỏi, ${res.classesRestored} lớp học.`,
+        text: `Đã khôi phục (${effectiveMode === 'merge' ? 'Gộp' : 'Ghi đè'}): ${res.questionsRestored} câu hỏi, ${res.classesRestored} lớp học.`,
       });
       await refreshLocalDiagnostics();
     } catch (err) {
@@ -294,6 +303,12 @@ export function SystemAdminView() {
         activeTab={tab}
         onTabChange={setTab}
       />
+
+      {!isSuperAdmin && (
+        <div className="tbs-card border-sky-500/40 bg-sky-500/10 px-4 py-2.5 text-xs font-semibold text-sky-800 dark:text-sky-200">
+          🛡️ <strong>Quyền Giáo viên được phân quyền:</strong> Bạn có quyền quản trị trên các dữ liệu tự tạo (đề thi, danh sách tài khoản học sinh của bạn, mã PIN cá nhân, xuất &amp; gộp sao lưu). Các sản phẩm/cấu hình dùng chung toàn trường (danh sách GV, `/user_roles`, cấu hình R2/GAS chung, ghi đè toàn bộ) được bảo vệ — chỉ <strong>Super Admin</strong> mới được sửa hoặc xóa.
+        </div>
+      )}
 
       {/* TAB 0: CẤP & QUẢN TRỊ TÀI KHOẢN HS/GV (v4-unified) */}
       {tab === 'accounts' && <AccountProvisioningPanel />}
@@ -553,11 +568,12 @@ export function SystemAdminView() {
               </label>
               <button
                 type="button"
+                disabled={!isSuperAdmin}
                 onClick={handleSaveCdn}
-                className="rounded-xl px-4 py-2 font-semibold text-white"
+                className="rounded-xl px-4 py-2 font-semibold text-white disabled:cursor-not-allowed disabled:opacity-45"
                 style={{ background: 'var(--accent-primary)' }}
               >
-                Lưu cấu hình CDN
+                {isSuperAdmin ? 'Lưu cấu hình CDN' : '🔒 Chỉ Super Admin sửa cấu hình chung'}
               </button>
               {storageMsg && (
                 <div className="text-emerald-600 dark:text-emerald-400">{storageMsg}</div>
@@ -650,11 +666,12 @@ export function SystemAdminView() {
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
+              disabled={!isSuperAdmin}
               onClick={handleSaveSheets}
-              className="rounded-xl px-4 py-2 text-xs font-semibold"
+              className="rounded-xl px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45"
               style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
             >
-              Lưu cấu hình
+              {isSuperAdmin ? 'Lưu cấu hình' : '🔒 Chỉ Super Admin lưu cấu hình chung'}
             </button>
             <button
               type="button"
@@ -730,13 +747,14 @@ export function SystemAdminView() {
               <div className="flex items-center justify-between text-xs">
                 <span className="font-semibold">Khôi phục từ tệp sao lưu</span>
                 <select
-                  value={restoreMode}
+                  value={isSuperAdmin ? restoreMode : 'merge'}
                   onChange={(e) => setRestoreMode(e.target.value as 'merge' | 'replace')}
-                  className="rounded-lg px-2 py-1 text-xs"
+                  disabled={!isSuperAdmin}
+                  className="rounded-lg px-2 py-1 text-xs disabled:opacity-70"
                   style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
                 >
                   <option value="merge">Gộp thêm (An toàn)</option>
-                  <option value="replace">Ghi đè toàn bộ</option>
+                  {isSuperAdmin && <option value="replace">Ghi đè toàn bộ (Admin)</option>}
                 </select>
               </div>
               <label
