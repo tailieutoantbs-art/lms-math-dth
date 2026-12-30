@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Flag, Play, RotateCcw, Sparkles, Trophy, Users } from 'lucide-react';
+import { Flag, Play, RotateCcw, Trophy, Users } from 'lucide-react';
 import { assetUrl } from '@core/assetUrl';
 import { isShortAnswerMatch } from '@core/exam/scoringEngine';
 import { playGameSfx, type UnifiedRpgProfile } from '@core/game/rpgEngine';
 import type { UnifiedQuestion } from '@core/schemas';
 import { MathText } from '@ui/MathText';
 import { Tilt3D } from '@ui/Tilt3D';
+import { ClassroomGameStage } from './ClassroomGameStage';
 
 /**
  * TBS Math Universe — 14 Classroom Games Arcade & Duck Race Name Picker
@@ -54,11 +55,14 @@ export function ClassroomArcadePanel({ profile, onUpdateProfile }: ClassroomArca
   const [qIdx, setQIdx] = useState(0);
   const [playing, setPlaying] = useState(false);
 
-  // Team Race / Tug / Wheel state
+  // Team Race / Tug / Wheel / Shooter state
   const [teamScores, setTeamScores] = useState<number[]>([0, 0, 0]);
   const [activeTeam, setActiveTeam] = useState(0);
   const [tugOffset, setTugOffset] = useState(0); // -5..+5
   const [wheelBonus, setWheelBonus] = useState(20);
+  const [wheelAngle, setWheelAngle] = useState(0);
+  const [correctCount, setCorrectCount] = useState(0);
+  const [wrongCount, setWrongCount] = useState(0);
   const [fiftyHidden, setFiftyHidden] = useState<number[]>([]);
   const [saInput, setSaInput] = useState('');
   const [msg, setMsg] = useState('Chọn 1 trong 14 trò chơi lớp học và bấm Bắt đầu!');
@@ -91,6 +95,9 @@ export function ClassroomArcadePanel({ profile, onUpdateProfile }: ClassroomArca
     setTeamScores(Array(teamCount).fill(0));
     setActiveTeam(0);
     setTugOffset(0);
+    setCorrectCount(0);
+    setWrongCount(0);
+    setWheelAngle(0);
     setFiftyHidden([]);
     setSaInput('');
     setWheelBonus(WHEEL_PRIZES[Math.floor(Math.random() * WHEEL_PRIZES.length)]!);
@@ -99,10 +106,18 @@ export function ClassroomArcadePanel({ profile, onUpdateProfile }: ClassroomArca
     setMsg(`Đang chơi ${game.name} — Nguồn BankQ Khối ${grade} (${questions.length} câu)!`);
   };
 
+  const handleSpinWheel = () => {
+    const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
+    setWheelBonus(WHEEL_PRIZES[idx]!);
+    setWheelAngle((prev) => prev + 360 * 2 + idx * 60 + 30);
+    playGameSfx('hit');
+  };
+
   const applyAnswerResult = (ok: boolean, expected: string) => {
     const pts = game.archetype === 'wheel' ? wheelBonus : game.archetype === 'millionaire' ? 100 : 10;
     if (ok) {
       playGameSfx('hit');
+      setCorrectCount((c) => c + 1);
       setTeamScores((prev) => prev.map((s, i) => (i === activeTeam ? s + pts : s)));
       if (game.archetype === 'tug') {
         setTugOffset((prev) => Math.max(-5, Math.min(5, prev + (activeTeam === 0 ? -1 : 1))));
@@ -111,12 +126,17 @@ export function ClassroomArcadePanel({ profile, onUpdateProfile }: ClassroomArca
       setMsg(`✅ Chính xác! Đội ${activeTeam + 1} ghi +${pts} điểm (+15 XP)!`);
     } else {
       playGameSfx('wrong');
+      setWrongCount((w) => w + 1);
       setMsg(`❌ Chưa đúng (Đáp án chuẩn: ${expected}). Chuyển lượt!`);
     }
     setActiveTeam((t) => (t + 1) % Math.max(1, teamScores.length));
     setFiftyHidden([]);
     setSaInput('');
-    setWheelBonus(WHEEL_PRIZES[Math.floor(Math.random() * WHEEL_PRIZES.length)]!);
+    if (game.archetype === 'wheel') {
+      const idx = Math.floor(Math.random() * WHEEL_PRIZES.length);
+      setWheelBonus(WHEEL_PRIZES[idx]!);
+      setWheelAngle((prev) => prev + 360 + idx * 60);
+    }
     setQIdx((i) => i + 1);
   };
 
@@ -271,7 +291,18 @@ export function ClassroomArcadePanel({ profile, onUpdateProfile }: ClassroomArca
                     className="flex h-full w-full flex-col justify-between p-3.5 pt-4 text-left"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <img src={assetUrl(g.sprite)} alt={g.name} className="h-10 w-10 object-contain drop-shadow" />
+                      {g.id === 'keo-co' ? (
+                        <div className="flex items-center gap-0.5">
+                          <img src={assetUrl('sprites/tug-blue.png')} alt="Đội Xanh" className="h-10 w-8 object-contain drop-shadow" />
+                          <img src={assetUrl('sprites/tug-red.png')} alt="Đội Đỏ" className="h-10 w-8 object-contain drop-shadow" style={{ transform: 'scaleX(-1)' }} />
+                        </div>
+                      ) : (
+                        <img
+                          src={assetUrl(g.sprite)}
+                          alt={g.name}
+                          className={`object-contain drop-shadow ${g.id === 'dua-thuyen' || g.id === 'dua-xe' ? 'h-10 w-16' : 'h-10 w-10'}`}
+                        />
+                      )}
                       <span className="text-lg">{g.icon}</span>
                     </div>
                     <div className="mt-2 text-sm font-extrabold leading-snug">{g.name}</div>
@@ -330,45 +361,18 @@ export function ClassroomArcadePanel({ profile, onUpdateProfile }: ClassroomArca
               </div>
             </div>
 
-            {game.archetype === 'tug' ? (
-              <div className="rounded-2xl bg-gradient-to-r from-blue-600/15 via-slate-500/10 to-rose-600/15 p-4">
-                <div className="flex items-center justify-between font-extrabold">
-                  <span className="text-blue-600">Đội 1 ({teamScores[0] ?? 0}đ)</span>
-                  <span className="text-xs">{msg}</span>
-                  <span className="text-rose-600">Đội 2 ({teamScores[1] ?? 0}đ)</span>
-                </div>
-                <div className="relative mt-3 flex h-14 items-center justify-center">
-                  <div className="h-2 w-full rounded-full bg-amber-600/60" />
-                  <div
-                    className="absolute flex items-center gap-2 transition-all duration-300"
-                    style={{ left: `calc(${50 + tugOffset * 8}% - 44px)` }}
-                  >
-                    <img src={assetUrl('sprites/tug-blue.png')} alt="Đội Xanh" className="h-11 w-11 object-contain" />
-                    <img src={assetUrl('sprites/tug-red.png')} alt="Đội Đỏ" className="h-11 w-11 object-contain" />
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="space-y-2 rounded-2xl p-3" style={{ background: 'var(--bg-surface-2)' }}>
-                {teamScores.map((sc, idx) => (
-                  <div key={idx} className="flex items-center gap-3">
-                    <span className="w-24 font-bold">Đội {idx + 1} ({sc}đ)</span>
-                    <div className="relative h-9 flex-1 rounded-xl bg-slate-900/10 dark:bg-slate-950/60">
-                      <img
-                        src={assetUrl(game.sprite)}
-                        alt={game.name}
-                        className="absolute top-1/2 h-8 w-8 -translate-y-1/2 object-contain transition-all duration-300"
-                        style={{ left: `${Math.min(90, sc)}%` }}
-                      />
-                    </div>
-                    <span>🏁</span>
-                  </div>
-                ))}
-                <div className="flex items-center gap-1.5 pt-1 font-semibold" style={{ color: 'var(--accent-primary)' }}>
-                  <Sparkles className="h-3.5 w-3.5" /> {msg}
-                </div>
-              </div>
-            )}
+            <ClassroomGameStage
+              game={game}
+              teamScores={teamScores}
+              activeTeam={activeTeam}
+              tugOffset={tugOffset}
+              wheelBonus={wheelBonus}
+              wheelAngle={wheelAngle}
+              onSpinWheel={handleSpinWheel}
+              correctCount={correctCount}
+              wrongCount={wrongCount}
+              msg={msg}
+            />
           </div>
 
           {/* Active Question Card */}
