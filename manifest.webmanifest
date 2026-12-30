@@ -1,0 +1,22 @@
+{
+  "name": "TBS Math Universe",
+  "short_name": "TBS Math",
+  "description": "Hệ sinh thái Toán học Toàn diện K1–K12 chuẩn GDPT 2018 & CV 7991",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#1d4ed8",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "./logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

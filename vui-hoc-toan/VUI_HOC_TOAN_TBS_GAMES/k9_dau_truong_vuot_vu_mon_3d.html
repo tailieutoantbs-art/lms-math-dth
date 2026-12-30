@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="vi" data-tbs-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KHỐI 9 · ĐẤU TRƯỜNG SINH TỒN VƯỢT VŨ MÔN 3D — TBS Multiverse 3D</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="stylesheet" href="../shared/tbs-theme.css" />
+  <script src="../shared/tbs-shell.js"></script>
+  <script src="../shared/tbs-firebase-config.js"></script>
+  <script src="../shared/tbs-auth.js"></script>
+  <script src="../shared/tbs-quest-loader.js"></script>
+  <script src="../data/bankq-k9.js"></script>
+  <script src="k9-battleroyale-engine.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Teko:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800;900&family=JetBrains+Mono:wght@700;800&display=swap');
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #091318; color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      user-select: none;
+    }
+    .font-tac { font-family: 'Teko', 'Plus Jakarta Sans', sans-serif; letter-spacing: 0.03em; }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+
+    #royale-3d { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; cursor: grab; }
+    #royale-3d:active { cursor: grabbing; }
+
+    .br-panel {
+      background: linear-gradient(180deg, rgba(13, 24, 34, 0.88), rgba(8, 16, 23, 0.94));
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1.5px solid rgba(132, 204, 22, 0.45);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), 0 0 16px rgba(132, 204, 22, 0.12);
+    }
+    .br-soft {
+      background: rgba(18, 34, 46, 0.78);
+      border: 1px solid rgba(34, 211, 238, 0.28);
+    }
+    .br-gold {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(132, 204, 22, 0.22));
+      border: 1.5px solid rgba(251, 191, 36, 0.68);
+    }
+
+    @keyframes popKill {
+      0% { opacity: 0; transform: translate(-50%, 10px) scale(0.72); }
+      22% { opacity: 1; transform: translate(-50%, -22px) scale(1.18); }
+      80% { opacity: 1; transform: translate(-50%, -68px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -98px) scale(0.9); }
+    }
+    .br-popup {
+      position: fixed; z-index: 60; pointer-events: none;
+      font-family: 'Teko', sans-serif; font-weight: 700;
+      text-shadow: 0 0 14px rgba(132, 204, 22, 0.9), 0 4px 16px rgba(0, 0, 0, 0.95);
+      animation: popKill 1.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+      white-space: nowrap;
+    }
+    @keyframes pulseStrike {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 14px rgba(132, 204, 22, 0.7); }
+      50% { transform: scale(1.04); box-shadow: 0 0 28px rgba(251, 191, 36, 0.95); }
+    }
+    .ult-ready {
+      animation: pulseStrike 1.05s ease-in-out infinite;
+      background: linear-gradient(135deg, #84cc16, #f59e0b, #ef4444) !important;
+      color: #091318 !important; border-color: #ffffff !important;
+    }
+
+    .opt-eliminated { opacity: 0.22 !important; pointer-events: none !important; text-decoration: line-through; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(132, 204, 22, 0.55); border-radius: 99px; }
+    .katex { font-size: 1.05em; color: inherit; }
+  </style>
+</head>
+<body>
+
+  <div id="royale-3d"></div>
+
+  <div id="epic-banner" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 pointer-events-none hidden">
+    <div id="epic-banner-inner" class="px-6 py-2 rounded-2xl font-tac text-xl sm:text-2xl tracking-wider uppercase shadow-2xl border-2 text-center"></div>
+  </div>
+
+  <!-- ==================== GLOBAL TOP HUD ==================== -->
+  <header class="fixed top-0 left-0 right-0 z-30 px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <div class="br-panel rounded-2xl px-3 py-1.5 flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-lime-400 via-emerald-500 to-cyan-400 text-slate-950 font-black text-xs flex items-center justify-center shadow">K9</div>
+        <div class="leading-tight">
+          <div class="font-tac text-base sm:text-lg leading-none font-bold text-lime-300 tracking-wide">🎯 ĐẤU TRƯỜNG VƯỢT VŨ MÔN 3D</div>
+          <div class="text-[10px] text-cyan-300 font-semibold">Toán Lớp 9 · Battle Royale Tuyển Sinh 10 · TBS</div>
+        </div>
+      </div>
+
+      <button id="btn-open-armory" type="button" class="hidden br-panel hover:border-cyan-400 transition rounded-2xl px-3 py-1.5 flex items-center gap-2 text-left">
+        <span id="hud-hero-emoji" class="text-lg">🎖️</span>
+        <div class="leading-tight">
+          <div class="flex items-center gap-1.5">
+            <span id="hud-hero-name" class="text-xs font-extrabold text-white">Quang Huy</span>
+            <span id="hud-hero-lv" class="px-1.5 py-0.5 rounded bg-lime-500/30 text-lime-200 font-mono-num text-[10px] font-black">Lv.1</span>
+          </div>
+          <div class="flex items-center gap-2 text-[10px] font-mono-num text-cyan-200">
+            <span class="text-amber-300">★ <b id="hud-stars">0</b></span>
+            <span class="text-lime-300">🏆 <b id="hud-tokens">0</b></span>
+          </div>
+        </div>
+      </button>
+    </div>
+
+    <div class="flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-auth-pill" type="button" class="br-panel rounded-xl px-2.5 py-2 text-[11px] font-bold text-lime-100 flex items-center gap-1.5">
+        <i data-lucide="user-check" class="w-3.5 h-3.5 text-lime-400"></i>
+        <span id="hud-auth-label" class="max-w-[110px] truncate">Học sinh Tự do</span>
+      </button>
+      <button id="btn-sound" type="button" class="br-panel rounded-xl p-2 text-cyan-300"><i data-lucide="volume-2" class="w-4 h-4" id="icon-sound"></i></button>
+      <button id="btn-back-map" type="button" class="hidden br-panel rounded-xl px-2.5 py-2 text-xs font-bold text-lime-200 flex items-center gap-1">
+        <i data-lucide="map" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Đảo Chiến Thuật</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== VIEW 1: DROP-POD HERO SELECT ==================== -->
+  <section id="view-hero" class="fixed inset-0 z-20 pointer-events-none flex flex-col justify-between pt-16 pb-3 px-3 sm:px-6">
+    <div class="text-center mt-1">
+      <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full br-panel text-[11px] font-bold text-lime-200">
+        🪂 Kéo chuột lên Chiến Binh Exo-Suit 3D để xoay 360° trước khi nhảy dù!
+      </span>
+    </div>
+
+    <div class="flex-1 flex flex-col lg:flex-row items-end lg:items-center justify-between gap-3 my-2 min-h-0">
+      <div class="br-panel rounded-3xl p-4 w-full lg:w-[345px] pointer-events-auto space-y-3 max-h-[45vh] lg:max-h-[72vh] overflow-y-auto custom-scroll">
+        <div>
+          <span class="text-[10px] font-black uppercase tracking-widest text-cyan-300">GIAI ĐOẠN 5 · KHỐI 9</span>
+          <h1 class="font-tac text-2xl sm:text-3xl leading-none text-white mt-0.5">CHỌN CHIẾN BINH VƯỢT VŨ MÔN</h1>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="pick-male" type="button" class="rounded-2xl p-3 text-left border-2 transition-all bg-lime-950/75 border-lime-400 shadow-lg">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🎖️</span>
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-lime-500/35 text-lime-200">NAM</span>
+            </div>
+            <div class="font-bold text-sm text-white mt-1.5">Quang Huy</div>
+            <div class="text-[10px] text-lime-300 font-bold">Đặc Nhiệm Titan</div>
+            <div class="text-[10px] text-slate-300 mt-1 leading-snug">Dũng mãnh · Súng Plasma · Giáp Kevlar</div>
+          </button>
+
+          <button id="pick-female" type="button" class="rounded-2xl p-3 text-left border-2 transition-all bg-slate-900/70 border-slate-700 hover:border-cyan-400">
+            <div class="flex items-center justify-between">
+              <span class="text-2xl">🎯</span>
+              <span class="text-[10px] font-black px-1.5 py-0.5 rounded bg-cyan-500/35 text-cyan-200">NỮ</span>
+            </div>
+            <div class="font-bold text-sm text-white mt-1.5">Khánh Linh</div>
+            <div class="text-[10px] text-cyan-300 font-bold">Xạ Thủ Valkyrie</div>
+            <div class="text-[10px] text-slate-300 mt-1 leading-snug">Thông minh · Súng Bắn Tỉa Laser · Ống Ngắm</div>
+          </button>
+        </div>
+
+        <div>
+          <label class="text-[11px] font-bold text-lime-200 block mb-1">Mật danh Chiến Binh Lớp 9:</label>
+          <input id="inp-hero-name" type="text" maxlength="24" placeholder="VD: Quang Huy 9A..."
+            class="w-full rounded-xl px-3 py-2 text-sm font-bold bg-slate-950/85 border border-lime-400/50 focus:border-cyan-400 focus:outline-none text-white" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-preview-atk" type="button" class="br-soft hover:border-lime-400 rounded-xl py-2 px-2.5 text-xs font-extrabold text-lime-200">🎯 Bắn Headshot</button>
+          <button id="btn-preview-ult" type="button" class="br-gold hover:brightness-110 rounded-xl py-2 px-2.5 text-xs font-extrabold text-amber-100">🚀 Gọi Không Kích</button>
+        </div>
+      </div>
+
+      <div class="br-panel rounded-3xl p-4 w-full lg:w-[360px] pointer-events-auto space-y-3 max-h-[38vh] lg:max-h-[72vh] overflow-y-auto custom-scroll">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <div id="hero-tier-badge" class="text-[10px] font-black uppercase text-cyan-300">BẬC 1 · TÂN BINH NHẢY DÙ</div>
+            <h2 id="hero-lore-name" class="font-bold text-base sm:text-lg text-white">Đặc Nhiệm Titan — Quang Huy</h2>
+          </div>
+          <div class="text-right font-mono-num">
+            <div class="text-xs font-black text-lime-300">Lv.<span id="armory-lv">1</span></div>
+            <div class="text-[10px] text-slate-400"><span id="armory-xp">0</span> XP</div>
+          </div>
+        </div>
+
+        <div class="space-y-2 text-xs">
+          <div class="br-soft rounded-xl p-2.5">
+            <div class="font-extrabold text-lime-300" id="skill-passive-title">🛡️ Nội tại: Giáp Kevlar Chống Sốc</div>
+            <div class="text-[11px] text-slate-300 mt-0.5 leading-snug" id="skill-passive-desc">Chặn trọn 1 phát đạn phản công khi tính sai mà không mất máu và giữ nguyên chuỗi gọi Hòm Thính!</div>
+          </div>
+          <div class="br-gold rounded-xl p-2.5">
+            <div class="font-extrabold text-amber-200" id="skill-ult-title">🚀 Tuyệt Kỹ: Không Kích Vệ Tinh</div>
+            <div class="text-[11px] text-amber-100/90 mt-0.5 leading-snug" id="skill-ult-desc">Tích 100% Tín Hiệu → Gọi 6 tên lửa quỹ đạo dội thẳng xuống Mech-Boss giành TOP #1 BOOYAH!</div>
+          </div>
+        </div>
+
+        <div>
+          <div class="text-[10px] font-extrabold uppercase text-lime-200 mb-1.5">4 Bậc Tiến Hóa Exo-Suit 3D (Bậc 4 mở Drone Trinh Sát!)</div>
+          <div id="tier-preview-grid" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <button id="btn-enter-map" type="button" class="w-full py-2.5 px-4 rounded-2xl font-tac text-2xl bg-gradient-to-r from-lime-400 via-emerald-400 to-cyan-400 text-slate-950 shadow-xl hover:brightness-110 transition">
+          🪂 NHẢY DÙ VÀO ĐẢO VƯỢT VŨ MÔN 3D →
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== VIEW 2: 8 TACTICAL ZONES MAP ==================== -->
+  <section id="view-map" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between pt-16 pb-3 px-3 sm:px-5">
+    <div class="flex flex-wrap items-center justify-between gap-2 pointer-events-auto">
+      <div class="br-panel rounded-2xl px-3.5 py-1.5 text-xs font-extrabold text-lime-200">
+        🎯 Bản Đồ Toán Lớp 9 · <span class="text-cyan-300">9 Khu Vực Nhảy Dù (Chương) · 36 Màn (104 câu chuẩn thi vào 10)</span>
+      </div>
+      <button id="btn-toggle-unlock" type="button" class="br-panel hover:border-cyan-400 rounded-xl px-3 py-1.5 text-xs font-extrabold text-lime-100 flex items-center gap-1.5">
+        <span id="unlock-icon">🔒</span>
+        <span id="unlock-label">Hành trình Sinh tồn</span>
+      </button>
+    </div>
+
+    <div class="pointer-events-none text-center my-auto pb-8">
+      <div class="inline-flex flex-col items-center gap-0.5 px-5 py-2 rounded-3xl br-panel">
+        <span id="callout-badge" class="text-[10px] font-black uppercase tracking-widest text-cyan-300">ZONE 1 / 8 · TOÁN LỚP 9</span>
+        <span id="callout-title" class="font-tac text-2xl sm:text-3xl leading-none text-white">Khu Căn Cứ Hệ Phương Trình</span>
+        <span id="callout-sub" class="text-[11px] text-lime-200">Chương 1: Phương trình &amp; Hệ phương trình bậc nhất hai ẩn</span>
+      </div>
+    </div>
+
+    <div class="br-panel rounded-3xl p-3 sm:p-4 pointer-events-auto space-y-2.5 max-h-[45vh] flex flex-col">
+      <div class="flex items-center gap-2 overflow-x-auto pb-1 custom-scroll" id="chapter-strip"></div>
+      <div class="flex-1 overflow-y-auto custom-scroll">
+        <div id="stages-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: DROP BRIEFING ==================== -->
+  <div id="modal-briefing" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-5 bg-slate-950/80 backdrop-blur-md">
+    <div class="br-panel rounded-3xl p-5 sm:p-6 w-full max-w-2xl max-h-[92vh] overflow-y-auto custom-scroll space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span id="brief-badge" class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase bg-lime-500/30 text-lime-200">ZONE 1 · MÀN 1</span>
+          <h2 id="brief-title" class="font-bold text-xl sm:text-2xl text-white mt-1">Bài 1: Hệ phương trình bậc nhất</h2>
+          <p id="brief-sub" class="text-xs text-cyan-200 mt-0.5">Vòng Bo 3D thu hẹp theo thời gian! Chuỗi 2 câu đúng gọi Hòm Thính nhảy dù tiếp tế!</p>
+        </div>
+        <button id="btn-close-brief" type="button" class="br-soft rounded-xl p-2 text-slate-300"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 br-soft rounded-2xl p-2.5">
+        <span class="text-xs font-bold text-lime-200">🎮 Chế độ Sinh Tồn:</span>
+        <div class="flex items-center gap-1.5">
+          <button id="mode-solo-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-lime-400 text-slate-950">🎯 Solo Top #1</button>
+          <button id="mode-raid-btn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-300">🔥 Biệt Đội Lớp 9 (4 Squad)</button>
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <div class="text-xs font-black uppercase text-cyan-300">Chọn Mức Độ Ban Đầu:</div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <button type="button" data-diff="easy" class="diff-card rounded-2xl p-3.5 text-left border-2 border-emerald-400 bg-emerald-950/55 transition">
+            <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-500/30 text-emerald-200">🟢 DỄ</span><span class="text-xs font-black text-amber-300">★☆☆</span></div>
+            <div class="font-extrabold text-base text-white mt-1.5">Tập Sự Bo 1</div>
+            <ul class="text-[11px] text-emerald-100/85 mt-1 space-y-0.5"><li>• 5 Đợt · 45s/Bo · 5 Máu</li><li>• Trắc nghiệm NB–TH</li><li>• Vượt màn mở Zone kế</li></ul>
+            <div class="mt-2 pt-1.5 border-t border-emerald-500/25 text-[10px] font-mono-num font-bold text-emerald-300">Thưởng: 1★ · x1.0 XP</div>
+          </button>
+
+          <button type="button" data-diff="medium" class="diff-card rounded-2xl p-3.5 text-left border-2 border-slate-700 bg-slate-900/70 transition">
+            <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-amber-500/30 text-amber-200">🟡 TRUNG BÌNH</span><span class="text-xs font-black text-amber-300">★★☆</span></div>
+            <div class="font-extrabold text-base text-white mt-1.5">Đặc Nhiệm Bo 2</div>
+            <ul class="text-[11px] text-slate-300 mt-1 space-y-0.5"><li>• 6 Đợt · 35s/Bo · 4 Máu</li><li>• Vòng Bo siết nhanh!</li><li>• Mech-Boss bắn gắt</li></ul>
+            <div class="mt-2 pt-1.5 border-t border-slate-700 text-[10px] font-mono-num font-bold text-amber-300">Thưởng: 2★ · x1.6 XP</div>
+          </button>
+
+          <button type="button" data-diff="hard" class="diff-card rounded-2xl p-3.5 text-left border-2 border-slate-700 bg-slate-900/70 transition">
+            <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded text-[10px] font-black bg-rose-500/30 text-rose-200">🔴 KHÓ</span><span class="text-xs font-black text-amber-300">★★★</span></div>
+            <div class="font-extrabold text-base text-white mt-1.5">Bo Cuối Vào 10</div>
+            <ul class="text-[11px] text-slate-300 mt-1 space-y-0.5"><li>• 7 Đợt · 28s/Bo · 3 Máu</li><li>• Có câu Điền Số Phá Mật Mã!</li><li>• Thưởng cực đại 3★ Vàng</li></ul>
+            <div class="mt-2 pt-1.5 border-t border-slate-700 text-[10px] font-mono-num font-bold text-rose-300">Thưởng: 3★ Vàng · x2.5 XP</div>
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-start-arena" type="button" class="w-full py-2.5 rounded-2xl font-tac text-2xl bg-gradient-to-r from-lime-400 via-emerald-400 to-cyan-400 text-slate-950 shadow-xl hover:brightness-110 transition">
+        🪂 NHẢY DÙ · TRANH TOP #1 BOOYAH!
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 3: 3D BATTLE ROYALE ARENA HUD ==================== -->
+  <section id="view-arena" class="fixed inset-0 z-20 pointer-events-none hidden flex-col justify-between pt-14 pb-2.5 px-2.5 sm:px-4">
+    <div class="grid grid-cols-12 gap-2 items-start pointer-events-auto max-w-6xl w-full mx-auto">
+      <div class="col-span-5 sm:col-span-4 br-panel rounded-2xl p-2.5 space-y-1">
+        <div class="flex items-center justify-between gap-1">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span id="a-hero-emoji">🎖️</span>
+            <span id="a-hero-name" class="font-extrabold text-xs sm:text-sm text-white truncate">Quang Huy</span>
+          </div>
+          <span id="a-alive-badge" class="px-1.5 py-0.5 rounded bg-lime-500/25 text-lime-200 font-mono-num text-[10px] font-black">ALIVE: 32</span>
+        </div>
+        <div class="flex items-center justify-between text-xs">
+          <div id="a-hero-hp" class="text-sm">❤️❤️❤️❤️❤️</div>
+          <span class="font-mono-num text-xs font-bold text-amber-300">⭐ <span id="a-score">0</span></span>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-[10px] font-bold text-amber-300">
+            <span>🚀 TÍN HIỆU KHÔNG KÍCH</span>
+            <span class="font-mono-num"><span id="a-fury-pct">0</span>%</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-950 overflow-hidden mt-0.5 border border-lime-500/40">
+            <div id="a-fury-bar" class="h-full bg-gradient-to-r from-lime-400 via-amber-400 to-rose-500 transition-all duration-300" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-span-2 sm:col-span-4 flex flex-col items-center gap-1">
+        <div class="br-panel rounded-2xl px-3 py-1.5 text-center w-full max-w-[230px]">
+          <div id="a-wave-label" class="text-[10px] font-black uppercase text-cyan-300">VÒNG BO 1 / 5</div>
+          <div class="flex items-center justify-center gap-1 mt-0.5">
+            <span id="a-timer-icon">🌀</span>
+            <span id="a-timer-val" class="font-mono-num text-lg sm:text-xl font-black text-white">45s</span>
+          </div>
+          <div class="h-1.5 rounded-full bg-slate-900 overflow-hidden mt-1">
+            <div id="a-timer-bar" class="h-full bg-gradient-to-r from-cyan-400 via-lime-400 to-rose-500 transition-all duration-100" style="width:100%"></div>
+          </div>
+        </div>
+        <div id="a-raid-bar" class="hidden br-panel rounded-xl px-2 py-1 flex items-center gap-1 text-[10px] font-extrabold"></div>
+      </div>
+
+      <div class="col-span-5 sm:col-span-4 br-panel rounded-2xl p-2.5 space-y-1">
+        <div class="flex items-center justify-between gap-1">
+          <span id="a-boss-name" class="font-extrabold text-xs sm:text-sm text-rose-200 truncate">Mech-Boss Zone</span>
+          <span id="a-diff-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/25 text-emerald-300 text-[10px] font-black">DỄ</span>
+        </div>
+        <div>
+          <div class="flex items-center justify-between text-[10px] font-mono-num text-rose-200">
+            <span>BOSS HP</span>
+            <span id="a-boss-hp-txt">100%</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-slate-950 overflow-hidden mt-0.5 border border-rose-500/40">
+            <div id="a-boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 via-orange-500 to-amber-400 transition-all duration-300" style="width:100%"></div>
+          </div>
+        </div>
+        <div id="a-supply-status" class="text-[10px] font-extrabold text-lime-300">📦 Chuỗi 2 câu đúng = Thả Hòm Thính 3D!</div>
+      </div>
+    </div>
+
+    <div class="flex-1 pointer-events-none"></div>
+
+    <!-- BOTTOM SKILLS & QUESTION DECK -->
+    <div class="max-w-4xl w-full mx-auto space-y-2 pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1.5">
+          <button id="btn-ult" type="button" disabled class="br-soft opacity-50 rounded-xl px-3 py-1.5 text-xs font-black text-amber-300 border border-amber-400/50 flex items-center gap-1">
+            <span>🚀 KHÔNG KÍCH</span><span id="btn-ult-pct" class="font-mono-num">(0%)</span>
+          </button>
+          <button id="btn-hero-skill" type="button" class="br-panel hover:border-lime-400 rounded-xl px-3 py-1.5 text-xs font-extrabold text-lime-200">
+            <span id="btn-skill-label">🛡️ Giáp Kevlar (1)</span>
+          </button>
+        </div>
+        <button id="btn-freeze" type="button" class="br-panel hover:border-cyan-400 rounded-xl px-3 py-1.5 text-xs font-extrabold text-cyan-200">
+          ❄️ Giữ Vòng Bo 15s <span id="freeze-cnt" class="font-mono-num">(2)</span>
+        </button>
+      </div>
+
+      <div class="br-panel rounded-3xl p-3.5 sm:p-4 space-y-2.5 max-h-[44vh] overflow-y-auto custom-scroll">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="q-type-badge" class="px-2 py-0.5 rounded-md text-[10px] font-black bg-lime-500/25 text-lime-200">🎯 KHAI HỎA TẦM XA (MC)</span>
+            <span id="q-level-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-amber-300">Nhận biết</span>
+            <span id="q-topic-label" class="text-[11px] text-cyan-200 font-semibold truncate max-w-[260px]"></span>
+          </div>
+          <span class="text-[10px] font-bold text-lime-300">⚡ Bắn nhanh = HEADSHOT x1.35!</span>
+        </div>
+
+        <div id="q-text" class="text-sm sm:text-base font-bold text-white leading-relaxed"></div>
+        <div id="q-mc-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+        <div id="q-sa-box" class="hidden space-y-2">
+          <div class="flex items-center gap-2">
+            <input id="inp-sa" type="text" autocomplete="off" placeholder="Nhập đáp số phá mã vào 10..."
+              class="flex-1 rounded-xl px-3.5 py-2.5 text-base font-mono-num font-extrabold bg-slate-950/90 border-2 border-lime-400/60 focus:border-cyan-300 focus:outline-none text-lime-200" />
+            <button id="btn-sa-submit" type="button" class="px-5 py-2.5 rounded-xl font-tac text-xl bg-gradient-to-r from-lime-400 to-cyan-400 text-slate-950 shrink-0">🎯 BẮN!</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== MODAL: EXPLANATION ==================== -->
+  <div id="modal-explain" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+    <div class="br-panel rounded-3xl p-5 max-w-xl w-full space-y-3 border-rose-500/60 max-h-[85vh] overflow-y-auto custom-scroll">
+      <div class="flex items-center justify-between gap-2">
+        <span id="exp-badge" class="px-3 py-1 rounded-full text-xs font-black bg-rose-500/25 text-rose-200">💥 TRÚNG ĐẠN · PHÂN TÍCH CHIẾN THUẬT</span>
+        <span id="exp-ans" class="font-mono-num text-xs font-black text-emerald-300"></span>
+      </div>
+      <div class="br-soft rounded-2xl p-3.5 text-sm text-slate-100 leading-relaxed" id="exp-body"></div>
+      <button id="btn-exp-next" type="button" class="w-full py-2.5 rounded-2xl font-tac text-2xl bg-gradient-to-r from-lime-400 to-cyan-400 text-slate-950">🎯 ĐÃ RÕ · TIẾP TỤC CHẠY BO!</button>
+    </div>
+  </div>
+
+  <!-- ==================== VIEW 4: TOP #1 BOOYAH EXTRACTION CHOPPER ==================== -->
+  <section id="view-victory" class="fixed inset-0 z-30 pointer-events-none hidden flex-col justify-between pt-16 pb-5 px-4">
+    <div class="text-center">
+      <div id="vic-kicker" class="inline-block px-4 py-1 rounded-full br-gold text-xs font-black uppercase text-amber-200">🏆 WINNER WINNER · TOP #1 BOOYAH!</div>
+      <h2 id="vic-title" class="font-tac text-4xl sm:text-5xl leading-none text-white drop-shadow-lg mt-1">CHINH PHỤC ZONE THÀNH CÔNG!</h2>
+      <div id="vic-stars" class="text-3xl sm:text-4xl mt-1 tracking-widest text-amber-300">★★★</div>
+    </div>
+
+    <div class="text-center my-auto pointer-events-auto">
+      <button id="btn-extract" type="button" class="ult-ready px-6 py-3 rounded-2xl font-tac text-2xl shadow-2xl border-2">
+        🚁 LÊN TRỰC THĂNG RÚT QUÂN · NHẬN THƯỞNG TOP #1!
+      </button>
+    </div>
+
+    <div id="vic-summary" class="hidden br-panel rounded-3xl p-4 sm:p-5 max-w-2xl w-full mx-auto pointer-events-auto space-y-3 border-lime-400/70">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-mono-num">
+        <div class="br-soft rounded-2xl p-2.5"><div class="text-[10px] text-slate-400 font-bold">ĐIỂM BOOYAH</div><div id="sum-score" class="text-lg font-black text-amber-300">0</div></div>
+        <div class="br-soft rounded-2xl p-2.5"><div class="text-[10px] text-slate-400 font-bold">CHÍNH XÁC</div><div id="sum-acc" class="text-lg font-black text-emerald-300">0%</div></div>
+        <div class="br-soft rounded-2xl p-2.5"><div class="text-[10px] text-slate-400 font-bold">XP NHẬN</div><div id="sum-xp" class="text-lg font-black text-cyan-300">+0</div></div>
+        <div class="br-soft rounded-2xl p-2.5"><div class="text-[10px] text-slate-400 font-bold">HUY HIỆU 10</div><div id="sum-tokens" class="text-lg font-black text-lime-300">+0</div></div>
+      </div>
+      <div id="sum-levelup" class="hidden br-gold rounded-2xl p-2.5 text-center text-xs font-extrabold text-amber-100"></div>
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button id="btn-vic-map" type="button" class="br-soft hover:border-cyan-400 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white">🗺️ Đảo Chiến Thuật</button>
+        <button id="btn-vic-retry" type="button" class="br-soft hover:border-amber-400 rounded-xl px-4 py-2.5 text-xs font-extrabold text-amber-300">🔥 Nâng Độ Khó</button>
+        <button id="btn-vic-next" type="button" class="rounded-xl px-5 py-2.5 text-xs font-black bg-gradient-to-r from-lime-400 to-cyan-400 text-slate-950">🪂 Zone Kế Tiếp →</button>
+      </div>
+    </div>
+  </section>
+
+<script>
+(function () {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+
+  const HEROES = {
+    male: {
+      defaultName: 'Quang Huy', role: 'Đặc Nhiệm Titan', emoji: '🎖️',
+      passiveTitle: '🛡️ Nội tại: Giáp Kevlar Chống Sốc',
+      passiveDesc: 'Chặn trọn 1 đòn phản công khi trả lời sai mà không mất máu và giữ nguyên chuỗi gọi Hòm Thính!',
+      ultTitle: '🚀 Tuyệt Kỹ: Không Kích Vệ Tinh',
+      ultDesc: 'Tích 100% Tín Hiệu → Gọi 6 tên lửa quỹ đạo dội thẳng xuống Mech-Boss giành TOP #1 BOOYAH!',
+      tiers: [
+        { tier: 1, minLv: 1, name: 'Tân Binh Nhảy Dù', gear: 'Súng Plasma Mk.I' },
+        { tier: 2, minLv: 4, name: 'Đội Trưởng Đột Kích', gear: 'Áo Giáp Vàng Titan' },
+        { tier: 3, minLv: 8, name: 'Chỉ Huy Phản Lực', gear: 'Cánh Động Cơ Exo' },
+        { tier: 4, minLv: 13, name: 'Huyền Thoại Bo Cuối', gear: 'Drone Trinh Sát 3D' }
+      ]
+    },
+    female: {
+      defaultName: 'Khánh Linh', role: 'Xạ Thủ Valkyrie', emoji: '🎯',
+      passiveTitle: '🔭 Nội tại: Ống Ngắm Quét Nhiệt 50:50',
+      passiveDesc: 'Khóa mục tiêu loại ngay 2 đáp án nhiễu (hoặc hiện gợi ý chiến thuật ở câu Điền số)!',
+      ultTitle: '⚡ Tuyệt Kỹ: Oanh Tạc Laser Quỹ Đạo',
+      ultDesc: 'Tích 100% Tín Hiệu → Bắn chùm laser vệ tinh tiêu diệt toàn bộ đối thủ giành BOOYAH!',
+      tiers: [
+        { tier: 1, minLv: 1, name: 'Trinh Sát Bầu Trời', gear: 'Súng Tỉa Laser Mk.I' },
+        { tier: 2, minLv: 4, name: 'Xạ Thủ Tinh Nhuệ', gear: 'Mũ Kính Quét Nhiệt' },
+        { tier: 3, minLv: 8, name: 'Nữ Thần Valkyrie', gear: 'Cánh Laser Phản Lực' },
+        { tier: 4, minLv: 13, name: 'Thủ Khoa Tuyển Sinh 10', gear: 'Drone Laser 3D' }
+      ]
+    }
+  };
+
+  const ZONE_THEMES = [
+    { realm: 'Căn Cứ Hệ Phương Trình', bossName: 'Mech-Commander Cramer', color: 0x84cc16 },
+    { realm: 'Pháo Đài Bất Đẳng Thức', bossName: 'Tướng Bất Đẳng Titan', color: 0x22d3ee },
+    { realm: 'Lò Phản Ứng Căn Thức', bossName: 'Lõi Căn Bậc Hai Alpha', color: 0xf59e0b },
+    { realm: 'Tháp Radar Lượng Giác', bossName: 'Trạm Pháo Sin-Cos', color: 0x38bdf8 },
+    { realm: 'Đấu Trường Đường Tròn', bossName: 'Vệ Binh Tiếp Tuyến', color: 0xa855f7 },
+    { realm: 'Trạm Phóng Parabol Vi-ét', bossName: 'Đô Đốc Parabol X', color: 0xf43f5e },
+    { realm: 'Trung Tâm Dữ Liệu Xác Suất', bossName: 'Siêu Máy Tính Tần Số', color: 0x10b981 },
+    { realm: 'Đỉnh Cao Vượt Vũ Môn 10', bossName: 'Trùm Cuối Tuyển Sinh 10', color: 0xfbbf24 }
+  ];
+
+  const DIFF_CFG = {
+    easy: { label: 'DỄ', waves: 5, timeSec: 45, hp: 5, freezes: 2, stars: 1, xpMult: 1.0, minAcc: 60 },
+    medium: { label: 'TRUNG BÌNH', waves: 6, timeSec: 35, hp: 4, freezes: 2, stars: 2, xpMult: 1.6, minAcc: 65 },
+    hard: { label: 'KHÓ', waves: 7, timeSec: 28, hp: 3, freezes: 1, stars: 3, xpMult: 2.5, minAcc: 70 }
+  };
+
+  const STORE_KEY = 'TBS_K9_ROYALE_PROFILE_V1';
+  function calcLevel(xp) { return Math.max(1, Math.floor(Math.sqrt((xp || 0) / 80)) + 1); }
+  function calcTier(lv) { return lv >= 13 ? 4 : (lv >= 8 ? 3 : (lv >= 4 ? 2 : 1)); }
+  function loadProfile() {
+    try { const r = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); if (r) return r; } catch (_) {}
+    const s = window.TBSAuth ? TBSAuth.getSession() : null;
+    return { gender: 'male', heroName: (s && s.fullName) ? s.fullName : 'Quang Huy', xp: 0, tokens: 0, freeUnlock: false, progress: {} };
+  }
+  function saveProfile(p) { try { localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch (_) {} syncTopHUD(); }
+  function totalStars(p) { return Object.values(p.progress || {}).reduce((s, x) => s + Number(x.stars || 0), 0); }
+
+  function buildCurriculum() {
+    const raw = (window.TBS_BANKQ_K9 && window.TBS_BANKQ_K9.questions) ? window.TBS_BANKQ_K9.questions : [];
+    const chMap = new Map();
+    raw.forEach((q) => {
+      if (!chMap.has(q.chapter)) chMap.set(q.chapter, { name: q.chapter, topics: new Map(), all: [] });
+      const ch = chMap.get(q.chapter); ch.all.push(q);
+      if (!ch.topics.has(q.topic)) ch.topics.set(q.topic, []);
+      ch.topics.get(q.topic).push(q);
+    });
+    return Array.from(chMap.values()).map((ch, idx) => {
+      const theme = ZONE_THEMES[idx % ZONE_THEMES.length];
+      const stages = Array.from(ch.topics.entries()).map(([tName, qs], sIdx) => ({
+        key: `K9_C${idx}_S${sIdx}`, chapterIdx: idx, chapterName: ch.name, stageIdx: sIdx,
+        name: tName, isBoss: false, questions: qs, chapterPool: ch.all, theme
+      }));
+      stages.push({
+        key: `K9_C${idx}_BOSS`, chapterIdx: idx, chapterName: ch.name, stageIdx: stages.length,
+        name: `👑 Trùm Bo Cuối: ${theme.bossName}`, isBoss: true, questions: ch.all, chapterPool: ch.all, theme
+      });
+      return { index: idx, name: ch.name, theme, totalQuestions: ch.all.length, stages };
+    });
+  }
+
+  let chapters = (window.TBSQuest ? TBSQuest.applyCampaignOverlay(9, buildCurriculum(), ZONE_THEMES) : buildCurriculum());
+  if (window.TBSQuest && TBSQuest.fetchCampaignFromFirebase) {
+    TBSQuest.fetchCampaignFromFirebase(9).then((res) => {
+      if (res && res.ok) {
+        chapters = TBSQuest.applyCampaignOverlay(9, buildCurriculum(), ZONE_THEMES);
+        if (typeof state !== 'undefined' && state.view === 'map' && typeof openMap === 'function') openMap();
+      }
+    });
+  }
+  const audio = new RoyaleAudio();
+  const world3d = new BattleRoyaleWorld3D($('royale-3d'));
+
+  const state = {
+    profile: loadProfile(), view: 'hero', previewTier: null, activeChapterIdx: 0,
+    briefStage: null, selectedDiff: 'easy', playMode: 'solo',
+    raidTeams: [{ name: 'Squad Alpha', score: 0 }, { name: 'Squad Bravo', score: 0 }, { name: 'Squad Delta', score: 0 }, { name: 'Squad Omega', score: 0 }],
+    raidTurn: 0, run: null
+  };
+
+  function renderMath(t) { return (window.TBS && TBS.renderRichMath) ? TBS.renderRichMath(String(t || '')) : String(t || ''); }
+  function showBanner(text, cls) {
+    const b = $('epic-banner'), inner = $('epic-banner-inner');
+    inner.textContent = text;
+    inner.className = 'px-6 py-2 rounded-2xl font-tac text-xl sm:text-2xl tracking-wider uppercase shadow-2xl border-2 text-center ' + (cls || 'bg-lime-400 text-slate-950 border-white');
+    b.classList.remove('hidden'); clearTimeout(b._t); b._t = setTimeout(() => b.classList.add('hidden'), 1800);
+  }
+  function spawnPopup(text, xPct, yPct, colorCls) {
+    const el = document.createElement('div');
+    el.className = 'br-popup text-2xl sm:text-4xl ' + (colorCls || 'text-lime-300');
+    el.style.left = xPct + '%'; el.style.top = yPct + '%'; el.textContent = text;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 1250);
+  }
+
+  function syncTopHUD() {
+    const h = HEROES[state.profile.gender], lv = calcLevel(state.profile.xp);
+    $('hud-hero-emoji').textContent = h.emoji;
+    $('hud-hero-name').textContent = state.profile.heroName || h.defaultName;
+    $('hud-hero-lv').textContent = 'Lv.' + lv;
+    $('hud-stars').textContent = totalStars(state.profile);
+    $('hud-tokens').textContent = state.profile.tokens || 0;
+    const s = window.TBSAuth ? TBSAuth.getSession() : null;
+    $('hud-auth-label').textContent = s ? (s.fullName || s.username) : 'Học sinh Tự do';
+    $('btn-open-armory').classList.toggle('hidden', state.view !== 'map');
+    $('btn-back-map').classList.toggle('hidden', state.view === 'map' || state.view === 'hero');
+  }
+
+  function switchView(v) {
+    state.view = v;
+    ['hero', 'map', 'arena', 'victory'].forEach((k) => {
+      $('view-' + k).classList.toggle('hidden', v !== k);
+      $('view-' + k).classList.toggle('flex', v === k);
+    });
+    world3d.setMode(v); syncTopHUD();
+    if (window.lucide) lucide.createIcons();
+  }
+
+  function renderHeroForge() {
+    const g = state.profile.gender, h = HEROES[g], lv = calcLevel(state.profile.xp), rt = calcTier(lv), st = state.previewTier || rt, ti = h.tiers[st - 1];
+    $('pick-male').className = g === 'male' ? 'rounded-2xl p-3 text-left border-2 transition-all bg-lime-950/75 border-lime-400 shadow-lg' : 'rounded-2xl p-3 text-left border-2 transition-all bg-slate-900/70 border-slate-700 hover:border-lime-400';
+    $('pick-female').className = g === 'female' ? 'rounded-2xl p-3 text-left border-2 transition-all bg-cyan-950/75 border-cyan-400 shadow-lg' : 'rounded-2xl p-3 text-left border-2 transition-all bg-slate-900/70 border-slate-700 hover:border-cyan-400';
+    $('inp-hero-name').value = state.profile.heroName || h.defaultName;
+    $('armory-lv').textContent = lv; $('armory-xp').textContent = state.profile.xp || 0;
+    $('hero-tier-badge').textContent = `BẬC ${st} · ${ti.name.toUpperCase()}${st > rt ? ' (XEM THỬ)' : ''}`;
+    $('hero-lore-name').textContent = `${h.role} — ${state.profile.heroName || h.defaultName}`;
+    $('skill-passive-title').textContent = h.passiveTitle; $('skill-passive-desc').textContent = h.passiveDesc;
+    $('skill-ult-title').textContent = h.ultTitle; $('skill-ult-desc').textContent = h.ultDesc;
+
+    $('tier-preview-grid').innerHTML = h.tiers.map((x) => {
+      const un = lv >= x.minLv, ac = st === x.tier;
+      return `<button type="button" data-t="${x.tier}" class="rounded-xl p-2 text-center border transition ${ac ? 'border-lime-400 bg-lime-500/25 text-lime-100' : 'border-slate-700 bg-slate-900/70 text-slate-300'}"><div class="font-mono-num text-xs font-black">Bậc ${x.tier}</div><div class="text-[9px] mt-0.5 ${un ? 'text-emerald-300' : 'text-slate-400'}">${un ? '✓ Đã mở' : 'Lv.' + x.minLv}</div></button>`;
+    }).join('');
+    $('tier-preview-grid').querySelectorAll('button[data-t]').forEach((b) => b.addEventListener('click', () => { audio.playClick(); state.previewTier = Number(b.dataset.t); renderHeroForge(); }));
+    world3d.setPreviewHero(g, st);
+  }
+
+  $('pick-male').addEventListener('click', () => { audio.playClick(); if (state.profile.heroName === HEROES.female.defaultName) state.profile.heroName = HEROES.male.defaultName; state.profile.gender = 'male'; saveProfile(state.profile); renderHeroForge(); });
+  $('pick-female').addEventListener('click', () => { audio.playClick(); if (state.profile.heroName === HEROES.male.defaultName) state.profile.heroName = HEROES.female.defaultName; state.profile.gender = 'female'; saveProfile(state.profile); renderHeroForge(); });
+  $('inp-hero-name').addEventListener('input', (e) => { state.profile.heroName = e.target.value.trim() || HEROES[state.profile.gender].defaultName; saveProfile(state.profile); });
+  $('btn-preview-atk').addEventListener('click', () => { audio.playShot(true); world3d.triggerPreviewShot(false); });
+  $('btn-preview-ult').addEventListener('click', () => { audio.playOrbitalStrike(); world3d.triggerPreviewShot(true); });
+  $('btn-enter-map').addEventListener('click', () => { audio.playClick(); openMap(); });
+  $('btn-open-armory').addEventListener('click', () => { audio.playClick(); state.previewTier = calcTier(calcLevel(state.profile.xp)); switchView('hero'); renderHeroForge(); });
+
+  function isUnlocked(ch, sIdx) {
+    if (state.profile.freeUnlock || sIdx === 0) return true;
+    const prev = state.profile.progress[ch.stages[sIdx - 1].key];
+    return !!(prev && prev.stars >= 1);
+  }
+  function openMap() {
+    switchView('map');
+    $('unlock-icon').textContent = state.profile.freeUnlock ? '🔓' : '🔒';
+    $('unlock-label').textContent = state.profile.freeUnlock ? 'Ôn tập Tự do (Mở tất cả)' : 'Hành trình Sinh tồn';
+    world3d.buildZoneMap(chapters);
+    world3d.onIslandClick = (idx) => { audio.playClick(); state.activeChapterIdx = idx; renderMapDock(); };
+    renderMapDock();
+  }
+  function renderMapDock() {
+    const ch = chapters[state.activeChapterIdx] || chapters[0];
+    world3d.focusIsland(state.activeChapterIdx);
+    $('callout-badge').textContent = `ZONE ${ch.index + 1} / ${chapters.length} · TOÁN LỚP 9`;
+    $('callout-title').textContent = ch.theme.realm;
+    $('callout-sub').textContent = `${ch.name} · ${ch.totalQuestions} câu ôn thi vào 10`;
+
+    $('chapter-strip').innerHTML = chapters.map((c, i) => {
+      const sel = i === state.activeChapterIdx;
+      const earned = c.stages.reduce((s, st) => s + Number((state.profile.progress[st.key] || {}).stars || 0), 0);
+      return `<button type="button" data-ch="${i}" class="shrink-0 px-3 py-2 rounded-2xl text-left border transition ${sel ? 'border-lime-400 bg-lime-500/25 text-white' : 'border-slate-700 bg-slate-900/75 text-slate-300 hover:border-cyan-400'}">
+        <div class="flex items-center justify-between gap-2"><span class="text-[10px] font-black text-cyan-300">🎯 Zone ${i + 1}</span><span class="font-mono-num text-[10px] text-amber-300">★ ${earned}/${c.stages.length * 3}</span></div>
+        <div class="font-extrabold text-xs truncate max-w-[185px]">${c.theme.realm}</div>
+        <div class="text-[10px] text-lime-200/70 truncate max-w-[185px]">${c.name}</div>
+      </button>`;
+    }).join('');
+    $('chapter-strip').querySelectorAll('button[data-ch]').forEach((b) => b.addEventListener('click', () => { audio.playClick(); state.activeChapterIdx = Number(b.dataset.ch); renderMapDock(); }));
+
+    $('stages-grid').innerHTML = ch.stages.map((st, sIdx) => {
+      const un = isUnlocked(ch, sIdx), pr = state.profile.progress[st.key] || { stars: 0, bestScore: 0 };
+      return `<button type="button" data-st="${sIdx}" ${un ? '' : 'disabled'}
+        class="rounded-2xl p-3 text-left border transition flex flex-col justify-between gap-1.5 ${un ? (st.isBoss ? 'border-amber-400 bg-gradient-to-br from-amber-950/75 to-rose-950/70 hover:-translate-y-0.5' : 'border-lime-500/35 bg-slate-900/75 hover:border-cyan-400 hover:-translate-y-0.5') : 'border-slate-800 bg-slate-950/65 opacity-45 cursor-not-allowed'}">
+        <div class="flex items-center justify-between"><span class="px-2 py-0.5 rounded text-[10px] font-black ${st.isBoss ? 'bg-amber-400 text-slate-950' : 'bg-cyan-500/25 text-cyan-200'}">${st.isBoss ? '👑 BO CUỐI' : 'MÀN ' + (sIdx + 1)}</span><span class="text-xs font-black ${pr.stars > 0 ? 'text-amber-300' : 'text-slate-500'}">${un ? '★'.repeat(pr.stars) + '☆'.repeat(3 - pr.stars) : '🔒'}</span></div>
+        <div><div class="font-extrabold text-xs sm:text-sm text-white line-clamp-2">${st.name}</div><div class="text-[10px] text-lime-200/75 mt-0.5">${pr.bestScore > 0 ? 'Kỷ lục: ' + pr.bestScore + 'đ' : (un ? 'Chọn Dễ / TB / Khó' : 'Vượt màn trước để mở')}</div></div>
+      </button>`;
+    }).join('');
+    $('stages-grid').querySelectorAll('button[data-st]').forEach((b) => b.addEventListener('click', () => { audio.playClick(); openBriefing(ch.stages[Number(b.dataset.st)]); }));
+  }
+
+  $('btn-toggle-unlock').addEventListener('click', () => { audio.playClick(); state.profile.freeUnlock = !state.profile.freeUnlock; saveProfile(state.profile); openMap(); });
+
+  function openBriefing(st) {
+    state.briefStage = st;
+    $('brief-badge').textContent = st.isBoss ? `👑 TRÙM BO CUỐI · ZONE ${st.chapterIdx + 1}` : `ZONE ${st.chapterIdx + 1} · MÀN ${st.stageIdx + 1}`;
+    $('brief-title').textContent = st.name;
+    selectDiff(state.selectedDiff || 'easy'); setPlayMode(state.playMode || 'solo');
+    $('modal-briefing').classList.remove('hidden'); $('modal-briefing').classList.add('flex');
+    if (window.lucide) lucide.createIcons();
+  }
+  function closeBriefing() { $('modal-briefing').classList.add('hidden'); $('modal-briefing').classList.remove('flex'); }
+  function selectDiff(d) {
+    state.selectedDiff = d;
+    document.querySelectorAll('.diff-card').forEach((c) => {
+      const k = c.dataset.diff, s = k === d;
+      const cls = k === 'easy' ? 'border-emerald-400 bg-emerald-950/60' : (k === 'medium' ? 'border-amber-400 bg-amber-950/60' : 'border-rose-400 bg-rose-950/65');
+      c.className = 'diff-card rounded-2xl p-3.5 text-left border-2 transition ' + (s ? cls : 'border-slate-700 bg-slate-900/70');
+    });
+  }
+  function setPlayMode(m) {
+    state.playMode = m;
+    $('mode-solo-btn').className = m === 'solo' ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-lime-400 text-slate-950' : 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-300';
+    $('mode-raid-btn').className = m === 'raid' ? 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-gradient-to-r from-lime-400 to-cyan-400 text-slate-950' : 'px-3 py-1.5 rounded-xl text-xs font-extrabold bg-slate-800 text-slate-300';
+  }
+  document.querySelectorAll('.diff-card').forEach((c) => c.addEventListener('click', () => { audio.playClick(); selectDiff(c.dataset.diff); }));
+  $('mode-solo-btn').addEventListener('click', () => { audio.playClick(); setPlayMode('solo'); });
+  $('mode-raid-btn').addEventListener('click', () => { audio.playClick(); setPlayMode('raid'); });
+  $('btn-close-brief').addEventListener('click', () => { audio.playClick(); closeBriefing(); });
+  $('btn-start-arena').addEventListener('click', () => { audio.playClick(); closeBriefing(); if (state.briefStage) startArena(state.briefStage, state.selectedDiff); });
+
+  function shuffle(a) { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; }
+  function pickQs(stage, diff) {
+    const cfg = DIFF_CFG[diff], pref = diff === 'easy' ? ['NB', 'TH', 'VD'] : (diff === 'medium' ? ['TH', 'NB', 'VD'] : ['VD', 'TH', 'NB']);
+    const sortP = (p) => shuffle(p).sort((a, b) => pref.indexOf(a.level) - pref.indexOf(b.level));
+    const chosen = [...sortP(stage.questions), ...sortP(stage.chapterPool.filter((x) => !stage.questions.includes(x)))].slice(0, cfg.waves);
+    return chosen.map((raw, idx) => {
+      if (raw.type === 'SA') {
+        if (diff === 'hard') return { raw, mode: 'SA', level: raw.level, topic: raw.topic, question: raw.question, answerText: String(raw.answer), explain: raw.explain };
+        const g = TBS.generateDistractors(raw.answer, (raw.id || '') + '-' + idx);
+        return { raw, mode: 'MC', level: raw.level, topic: raw.topic, question: raw.question, options: g.options, answerIdx: g.answer, explain: raw.explain };
+      }
+      const ans = { A: 0, B: 1, C: 2, D: 3 }[String(raw.answer || 'A').toUpperCase()] ?? 0;
+      const pairs = shuffle(raw.options.slice(0, 4).map((t, i) => ({ t, ok: i === ans })));
+      return { raw, mode: 'MC', level: raw.level, topic: raw.topic, question: raw.question, options: pairs.map((p) => p.t), answerIdx: pairs.findIndex((p) => p.ok), explain: raw.explain };
+    });
+  }
+
+  function startArena(stage, diff) {
+    const cfg = DIFF_CFG[diff], qList = pickQs(stage, diff);
+    state.raidTeams.forEach((t) => { t.score = 0; }); state.raidTurn = 0;
+
+    state.run = {
+      stage, diff, cfg, questions: qList, waveIdx: 0, totalWaves: qList.length,
+      hp: cfg.hp, maxHp: cfg.hp, bossHp: 1000, bossMaxHp: 1000,
+      alive: 32, airdrops: 0, score: 0, correct: 0, answered: 0, combo: 0, maxCombo: 0,
+      fury: 0, skillCharges: 1, shieldArmed: false, freezesLeft: cfg.freezes, freezeT: 0,
+      timeLeft: cfg.timeSec, maxTime: cfg.timeSec, timer: null, locked: false, startedAt: Date.now()
+    };
+
+    switchView('arena');
+    world3d.setupArena(state.profile.gender, calcTier(calcLevel(state.profile.xp)), stage.theme.color, stage.isBoss || diff === 'hard');
+    $('a-hero-emoji').textContent = HEROES[state.profile.gender].emoji;
+    $('a-hero-name').textContent = state.profile.heroName || HEROES[state.profile.gender].defaultName;
+    $('a-boss-name').textContent = stage.theme.bossName;
+    $('a-diff-badge').textContent = cfg.label;
+    renderRaidBar(); loadWave(0);
+  }
+
+  function renderRaidBar() {
+    const bar = $('a-raid-bar');
+    if (state.playMode !== 'raid') { bar.classList.add('hidden'); return; }
+    bar.classList.remove('hidden');
+    bar.innerHTML = state.raidTeams.map((t, i) => `<button type="button" data-rt="${i}" class="px-2 py-0.5 rounded-lg ${i === state.raidTurn ? 'bg-lime-400 text-slate-950 font-black' : 'bg-slate-800 text-slate-300'}">${t.name}: ${t.score}</button>`).join('');
+    bar.querySelectorAll('button[data-rt]').forEach((b) => b.addEventListener('click', () => { state.raidTurn = Number(b.dataset.rt); renderRaidBar(); }));
+  }
+
+  function updateHUD() {
+    const r = state.run; if (!r) return;
+    $('a-hero-hp').innerHTML = '❤️'.repeat(Math.max(0, r.hp)) + '🖤'.repeat(Math.max(0, r.maxHp - r.hp)) + (r.shieldArmed ? ' <span class="text-cyan-300 text-xs font-black">🛡️+1</span>' : '');
+    $('a-score').textContent = r.score;
+    $('a-alive-badge').textContent = r.alive <= 1 ? '🏆 TOP #1' : `ALIVE: ${r.alive}`;
+    $('a-wave-label').textContent = `VÒNG BO ${r.waveIdx + 1} / ${r.totalWaves}`;
+    const bPct = Math.max(0, Math.round((r.bossHp / r.bossMaxHp) * 100));
+    $('a-boss-hp-txt').textContent = bPct + '%'; $('a-boss-hp-bar').style.width = bPct + '%';
+    $('a-supply-status').textContent = r.airdrops > 0 ? `🪂 Đã nhặt ${r.airdrops} Hòm Thính · Chuỗi Headshot: x${r.combo}` : `📦 Chuỗi 2 câu đúng = Thả Hòm Thính 3D! (Hiện tại: x${r.combo})`;
+
+    const f = Math.min(100, Math.round(r.fury));
+    $('a-fury-pct').textContent = f; $('a-fury-bar').style.width = f + '%'; $('btn-ult-pct').textContent = `(${f}%)`;
+    const ub = $('btn-ult');
+    if (f >= 100 && !r.locked) { ub.disabled = false; ub.classList.remove('opacity-50'); ub.classList.add('ult-ready'); }
+    else { ub.disabled = true; ub.classList.add('opacity-50'); ub.classList.remove('ult-ready'); }
+
+    const isMale = state.profile.gender === 'male';
+    $('btn-skill-label').textContent = isMale ? `🛡️ Giáp Kevlar (${r.skillCharges})` : `🔭 Ống Ngắm 50:50 (${r.skillCharges})`;
+    $('btn-hero-skill').disabled = r.skillCharges <= 0 || r.locked || (isMale && r.shieldArmed);
+    $('btn-hero-skill').classList.toggle('opacity-45', $('btn-hero-skill').disabled);
+    $('freeze-cnt').textContent = `(${r.freezesLeft})`;
+    $('btn-freeze').disabled = r.freezesLeft <= 0 || r.freezeT > 0 || r.locked;
+    $('btn-freeze').classList.toggle('opacity-45', $('btn-freeze').disabled);
+  }
+
+  function loadWave(idx) {
+    const r = state.run; clearInterval(r.timer);
+    r.waveIdx = idx; r.locked = false; r.freezeT = 0;
+    const q = r.questions[idx];
+    r.maxTime = r.cfg.timeSec + (q.mode === 'SA' ? 10 : 0); r.timeLeft = r.maxTime;
+    world3d.setStormRatio(1.0);
+
+    $('q-type-badge').textContent = q.mode === 'SA' ? '🔐 GIẢI MÃ TỌA ĐỘ BO CUỐI (ĐIỀN SỐ)' : '🎯 KHAI HỎA TẦM XA (MC)';
+    $('q-level-badge').textContent = (window.TBS && TBS.LEVEL_LABELS[q.level]) || q.level;
+    $('q-topic-label').textContent = q.topic || '';
+    $('q-text').innerHTML = renderMath(q.question);
+    $('q-mc-grid').classList.toggle('hidden', q.mode !== 'MC');
+    $('q-sa-box').classList.toggle('hidden', q.mode !== 'SA');
+
+    if (q.mode === 'MC') {
+      const L = ['A', 'B', 'C', 'D'];
+      $('q-mc-grid').innerHTML = q.options.map((opt, i) => `
+        <button type="button" data-opt="${i}" class="br-soft hover:border-lime-400 hover:bg-lime-950/45 transition rounded-2xl p-3 text-left flex items-start gap-2.5">
+          <span class="w-6 h-6 rounded-lg bg-lime-500/30 text-lime-200 font-mono-num font-black text-xs flex items-center justify-center shrink-0 mt-0.5">${L[i]}</span>
+          <span class="text-xs sm:text-sm font-semibold text-white leading-snug">${renderMath(opt)}</span>
+        </button>`).join('');
+      $('q-mc-grid').querySelectorAll('button[data-opt]').forEach((b) => b.addEventListener('click', () => handleMC(Number(b.dataset.opt))));
+    } else {
+      $('inp-sa').value = ''; setTimeout(() => $('inp-sa').focus(), 80);
+    }
+
+    updateHUD();
+    let lastI = Math.ceil(r.timeLeft);
+    r.timer = setInterval(() => {
+      if (!state.run || state.run.locked) return;
+      if (r.freezeT > 0) { r.freezeT -= 0.1; $('a-timer-icon').textContent = '❄️'; $('a-timer-val').textContent = `${Math.ceil(r.timeLeft)}s`; return; }
+      $('a-timer-icon').textContent = '🌀';
+      r.timeLeft = Math.max(0, r.timeLeft - 0.1);
+      const ratio = r.timeLeft / r.maxTime;
+      world3d.setStormRatio(ratio);
+      $('a-timer-val').textContent = Math.ceil(r.timeLeft) + 's';
+      $('a-timer-bar').style.width = (ratio * 100) + '%';
+      const curI = Math.ceil(r.timeLeft);
+      if (curI !== lastI) { lastI = curI; if (curI > 0 && curI <= 5) audio.playTick(curI <= 3); }
+      if (r.timeLeft <= 0) { clearInterval(r.timer); onWrong('🌀 Vòng Bo thu hẹp tối đa! Em bị kẹt ngoài vùng an toàn!'); }
+    }, 100);
+  }
+
+  function handleMC(i) {
+    const r = state.run; if (!r || r.locked) return;
+    clearInterval(r.timer);
+    if (i === r.questions[r.waveIdx].answerIdx) onCorrect(false);
+    else onWrong(`Đáp án đúng là ${['A', 'B', 'C', 'D'][r.questions[r.waveIdx].answerIdx]}`);
+  }
+  function submitSA() {
+    const r = state.run; if (!r || r.locked) return;
+    const v = $('inp-sa').value.trim(); if (!v) return;
+    clearInterval(r.timer);
+    if (TBS.isAnswerMatch(v, r.questions[r.waveIdx].answerText)) onCorrect(false);
+    else onWrong(`Đáp số chính xác là ${r.questions[r.waveIdx].answerText}`);
+  }
+  $('btn-sa-submit').addEventListener('click', submitSA);
+  $('inp-sa').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitSA(); });
+
+  function onCorrect(isUlt) {
+    const r = state.run;
+    r.locked = true; r.answered++; r.correct++; r.combo++; r.maxCombo = Math.max(r.maxCombo, r.combo);
+
+    // Drop 3D Air-Supply Crate every 2 consecutive right answers!
+    if (!isUlt && r.combo > 0 && r.combo % 2 === 0) {
+      r.airdrops++;
+      world3d.dropAirSupply();
+      audio.playAirdrop();
+      if (!r.shieldArmed && state.profile.gender === 'male') r.shieldArmed = true;
+      else if (r.skillCharges < 2) r.skillCharges++;
+      r.fury = Math.min(100, r.fury + 22);
+      showBanner('🪂 HÒM THÍNH TIẾP TẾ ĐÃ RƠI · +KHIÊN & +22% KHÔNG KÍCH!', 'bg-gradient-to-r from-amber-400 to-lime-400 text-slate-950 border-white');
+    }
+
+    const isHeadshot = !isUlt && (1 - r.timeLeft / r.maxTime) <= 0.36;
+    const elimStep = Math.ceil(31 / r.totalWaves);
+    r.alive = Math.max(1, r.alive - (isUlt ? elimStep * 2 : elimStep));
+    const dmg = Math.round((r.bossMaxHp / r.totalWaves) * (isUlt ? 2.1 : (isHeadshot ? 1.35 : 1.05)));
+    r.bossHp = Math.max(0, r.bossHp - dmg);
+    const pts = Math.round((170 + r.combo * 30 + Math.round(r.timeLeft * 4.5)) * r.cfg.xpMult * (isUlt ? 1.65 : (isHeadshot ? 1.25 : 1)));
+    r.score += pts;
+    if (state.playMode === 'raid') { state.raidTeams[state.raidTurn].score += pts; state.raidTurn = (state.raidTurn + 1) % state.raidTeams.length; renderRaidBar(); }
+
+    if (isUlt) {
+      audio.playOrbitalStrike();
+      world3d.firePlayerShot({ ultimate: true });
+      spawnPopup(`🚀 KHÔNG KÍCH VỆ TINH -${dmg}!`, 60, 28, 'text-amber-300');
+    } else {
+      r.fury = Math.min(100, r.fury + (isHeadshot ? 42 : 34));
+      audio.playShot(isHeadshot);
+      world3d.firePlayerShot({ headshot: isHeadshot });
+      spawnPopup(isHeadshot ? `🎯 HEADSHOT! -${dmg}` : `💥 TRÚNG MỤC TIÊU -${dmg}`, 62, 34, isHeadshot ? 'text-lime-300' : 'text-cyan-300');
+    }
+
+    updateHUD();
+    setTimeout(() => {
+      if (r.waveIdx + 1 >= r.totalWaves || r.bossHp <= 0) { r.alive = 1; finishArena(true); }
+      else loadWave(r.waveIdx + 1);
+    }, isUlt ? 1250 : 760);
+  }
+
+  function onWrong(reason) {
+    const r = state.run; r.locked = true; r.answered++;
+    const blocked = r.shieldArmed;
+    if (blocked) {
+      r.shieldArmed = false; audio.playShield(); world3d.fireEnemyShot(true);
+      spawnPopup('🛡️ GIÁP KEVLAR CHẶN ĐẠN!', 36, 36, 'text-cyan-300');
+    } else {
+      r.combo = 0; r.hp = Math.max(0, r.hp - 1);
+      audio.playHitTaken(); world3d.fireEnemyShot(false);
+      spawnPopup('💔 -1 MÁU · VÒNG BO SIẾT!', 36, 36, 'text-rose-400');
+    }
+    updateHUD();
+    const q = r.questions[r.waveIdx];
+    $('exp-badge').textContent = blocked ? '🛡️ GIÁP KEVLAR ĐỠ ĐÒN · HỒ SƠ ÔN THI VÀO 10' : '💥 TRÚNG ĐẠN · HỒ SƠ ÔN THI VÀO 10';
+    $('exp-ans').textContent = reason;
+    $('exp-body').innerHTML = renderMath(q.explain || 'Xem lại kiến thức Toán 9 chuẩn thi vào 10.');
+    setTimeout(() => { $('modal-explain').classList.remove('hidden'); $('modal-explain').classList.add('flex'); }, 450);
+  }
+
+  $('btn-exp-next').addEventListener('click', () => {
+    audio.playClick(); $('modal-explain').classList.add('hidden'); $('modal-explain').classList.remove('flex');
+    const r = state.run; if (!r) return;
+    if (r.hp <= 0) finishArena(false);
+    else if (r.waveIdx + 1 >= r.totalWaves) finishArena(Math.round((r.correct / r.answered) * 100) >= r.cfg.minAcc);
+    else loadWave(r.waveIdx + 1);
+  });
+
+  $('btn-ult').addEventListener('click', () => {
+    const r = state.run; if (!r || r.locked || r.fury < 100) return;
+    clearInterval(r.timer); r.fury = 0;
+    showBanner(state.profile.gender === 'male' ? '🚀 KHÔNG KÍCH VỆ TINH KHAI HỎA!' : '⚡ OANH TẠC LASER QUỸ ĐẠO!', 'bg-gradient-to-r from-amber-400 to-rose-500 text-slate-950 border-white');
+    onCorrect(true);
+  });
+  $('btn-hero-skill').addEventListener('click', () => {
+    const r = state.run; if (!r || r.locked || r.skillCharges <= 0) return;
+    const q = r.questions[r.waveIdx];
+    if (state.profile.gender === 'male') {
+      if (r.shieldArmed) return;
+      r.skillCharges--; r.shieldArmed = true; audio.playShield();
+      showBanner('🛡️ ĐÃ KÍCH HOẠT GIÁP KEVLAR CHỐNG SỐC!', 'bg-cyan-400 text-slate-950 border-white');
+      updateHUD();
+    } else {
+      r.skillCharges--; audio.playAirdrop();
+      if (q.mode === 'MC') {
+        shuffle([0, 1, 2, 3].filter((i) => i !== q.answerIdx)).slice(0, 2).forEach((w) => {
+          const b = $('q-mc-grid').querySelector(`button[data-opt="${w}"]`); if (b) b.classList.add('opt-eliminated');
+        });
+        showBanner('🔭 ỐNG NGẮM QUÉT NHIỆT: LOẠI 2 ĐÁP ÁN NHIỄU!', 'bg-cyan-400 text-slate-950 border-white');
+      } else {
+        showBanner('🔭 GỢI Ý: ' + String(q.explain || '').slice(0, 120), 'bg-cyan-400 text-slate-950 border-white');
+      }
+      updateHUD();
+    }
+  });
+  $('btn-freeze').addEventListener('click', () => {
+    const r = state.run; if (!r || r.locked || r.freezesLeft <= 0 || r.freezeT > 0) return;
+    r.freezesLeft--; r.freezeT = 15; audio.playClick();
+    showBanner('❄️ ĐÓNG BĂNG VÒNG BO 15 GIÂY!', 'bg-cyan-400 text-slate-950 border-white');
+    updateHUD();
+  });
+
+  function finishArena(won) {
+    const r = state.run; clearInterval(r.timer);
+    const acc = r.answered > 0 ? Math.round((r.correct / r.answered) * 100) : 0;
+    const dur = Math.max(1, Math.round((Date.now() - r.startedAt) / 1000));
+    const oldLv = calcLevel(state.profile.xp), oldT = calcTier(oldLv);
+    const stars = won ? r.cfg.stars : 0;
+    const xpGain = won ? Math.round((170 + r.score * 0.25) * r.cfg.xpMult) : Math.round(50 + r.correct * 15);
+    const tokGain = won ? Math.round(45 * r.cfg.xpMult) : 12;
+    state.profile.xp += xpGain; state.profile.tokens = (state.profile.tokens || 0) + tokGain;
+    const prev = state.profile.progress[r.stage.key] || { stars: 0, bestScore: 0 };
+    state.profile.progress[r.stage.key] = { stars: Math.max(prev.stars, stars), bestScore: Math.max(prev.bestScore, r.score) };
+    saveProfile(state.profile);
+    const newLv = calcLevel(state.profile.xp), newT = calcTier(newLv);
+
+    if (window.TBSAuth && TBSAuth.recordPlayResult) {
+      TBSAuth.recordPlayResult({
+        gameName: 'Khối 9 · Đấu Trường Sinh Tồn Vượt Vũ Môn 3D',
+        mode: state.playMode === 'raid' ? 'Biệt Đội Lớp 9' : `Solo · ${r.cfg.label}`,
+        examTitle: `${r.stage.chapterName} — ${r.stage.name}`,
+        score: r.score, correct: r.correct, total: r.answered, accuracyPct: acc, maxCombo: r.maxCombo, durationSec: dur,
+        details: `${won ? 'TOP #1 BOOYAH' : 'Thử lại'} (${stars}★) · ${state.profile.heroName} Lv.${newLv}`
+      });
+    }
+
+    switchView('victory');
+    $('sum-score').textContent = r.score; $('sum-acc').textContent = acc + '%';
+    $('sum-xp').textContent = '+' + xpGain; $('sum-tokens').textContent = '+' + tokGain;
+    const lb = $('sum-levelup');
+    if (newT > oldT) { lb.classList.remove('hidden'); const ti = HEROES[state.profile.gender].tiers[newT - 1]; lb.textContent = `🎖️ THĂNG CẤP EXO-SUIT BẬC ${newT}: ${ti.name.toUpperCase()} (${ti.gear})!`; }
+    else if (newLv > oldLv) { lb.classList.remove('hidden'); lb.textContent = `⬆️ THĂNG CẤP CHIẾN BINH: Lv.${oldLv} → Lv.${newLv}!`; }
+    else lb.classList.add('hidden');
+
+    if (won) {
+      audio.playBooyah();
+      $('vic-kicker').textContent = `🏆 WINNER WINNER · TOP #1 BOOYAH (${r.cfg.label})`;
+      $('vic-title').textContent = r.stage.isBoss ? 'CHINH PHỤC TRÙM BO CUỐI!' : 'CHIẾN THẮNG ĐẤU TRƯỜNG!';
+      $('vic-stars').textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
+      $('btn-extract').classList.remove('hidden'); $('vic-summary').classList.add('hidden');
+      if (window.confetti) confetti({ particleCount: 100, spread: 80, origin: { y: 0.65 }, colors: ['#84cc16', '#22d3ee', '#fbbf24'] });
+    } else {
+      audio.playDefeat();
+      $('vic-kicker').textContent = '🌀 BỊ LOẠI NGOÀI VÒNG BO!';
+      $('vic-title').textContent = 'NHẢY DÙ LẠI · PHỤC THÙ NGAY!';
+      $('vic-stars').textContent = '☆☆☆';
+      $('btn-extract').classList.add('hidden'); $('vic-summary').classList.remove('hidden');
+    }
+  }
+
+  $('btn-extract').addEventListener('click', () => {
+    audio.playAirdrop(); $('btn-extract').classList.add('hidden');
+    if (window.confetti) confetti({ particleCount: 130, spread: 95, origin: { y: 0.55 }, colors: ['#84cc16', '#22d3ee', '#fbbf24', '#ffffff'] });
+    setTimeout(() => $('vic-summary').classList.remove('hidden'), 500);
+  });
+  $('btn-vic-map').addEventListener('click', () => { audio.playClick(); openMap(); });
+  $('btn-vic-retry').addEventListener('click', () => { audio.playClick(); if (!state.run) return openMap(); state.selectedDiff = state.run.diff === 'easy' ? 'medium' : 'hard'; openBriefing(state.run.stage); });
+  $('btn-vic-next').addEventListener('click', () => {
+    audio.playClick(); if (!state.run) return openMap();
+    const ch = chapters[state.run.stage.chapterIdx];
+    if (ch && ch.stages[state.run.stage.stageIdx + 1]) openBriefing(ch.stages[state.run.stage.stageIdx + 1]);
+    else if (chapters[state.run.stage.chapterIdx + 1]) { state.activeChapterIdx = state.run.stage.chapterIdx + 1; openMap(); }
+    else openMap();
+  });
+
+  $('btn-sound').addEventListener('click', () => { const m = audio.toggleMute(); $('icon-sound').setAttribute('data-lucide', m ? 'volume-x' : 'volume-2'); if (window.lucide) lucide.createIcons(); });
+  $('btn-back-map').addEventListener('click', () => { audio.playClick(); if (state.run) clearInterval(state.run.timer); openMap(); });
+  $('btn-auth-pill').addEventListener('click', () => { if (!window.TBSAuth) return; const s = TBSAuth.getSession(); if (s) TBSAuth.openStudentHistoryModal(); else TBSAuth.openLoginModal({ tab: 'student' }); });
+
+  if (window.TBS && TBS.initSubApp) TBS.initSubApp({ branch: 'secondary-3d', rootUrl: '../index.html', hideHeaderWhenEmbedded: false, injectStandaloneNav: true });
+
+  const p = new URLSearchParams(window.location.search);
+  if (p.get('view') === 'map') openMap();
+  else { switchView('hero'); renderHeroForge(); }
+})();
+</script>
+</body>
+</html>

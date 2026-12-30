@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="vi" data-tbs-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VUI HỌC TOÁN TBS — Đấu Trường Game Toán THCS &amp; THPT (Khối 6–12)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="../shared/tbs-theme.css" />
+  <script src="../shared/tbs-firebase-config.js"></script>
+  <script src="../shared/tbs-shell.js"></script>
+  <script src="../shared/tbs-auth.js"></script>
+  <style>
+    .tbs-text-primary { color: var(--tbs-text); }
+    .tbs-text-secondary { color: var(--tbs-text-secondary); }
+    .tbs-text-muted { color: var(--tbs-text-muted); }
+    .tbs-surface-subtle { background: var(--tbs-surface-subtle); border: 1px solid var(--tbs-border); }
+  </style>
+</head>
+<body class="tbs-unified min-h-screen flex flex-col">
+
+  <!-- Unified Branch Header -->
+  <header class="tbs-header sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="tbs-logo-mark w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0">
+          TBS
+        </div>
+        <div class="leading-tight truncate">
+          <div class="tbs-display font-extrabold text-sm sm:text-base tbs-text-primary truncate">VUI HỌC TOÁN TBS · THCS &amp; THPT</div>
+          <div class="text-[11px] font-medium tbs-text-muted hidden sm:block">Trường TH - THCS - THPT Thanh Bình · Khối 6–12</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <a href="../index.html" class="tbs-pill-btn">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Cổng Liên Cấp 1–12</span>
+        </a>
+        <button type="button" data-tbs-theme-toggle class="tbs-theme-btn">
+          <span data-tbs-theme-icon>🌙</span>
+          <span data-tbs-theme-label class="hidden sm:inline">Tối LED</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-7 sm:py-10 space-y-7">
+    <!-- Hero -->
+    <section class="tbs-card rounded-3xl p-6 sm:p-8 relative overflow-hidden">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-teal-600/15 border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs font-extrabold mb-3">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+        <span>Nhánh 2 · Trường TH - THCS - THPT Thanh Bình · ThS. Đặng Thanh Hùng</span>
+      </div>
+      <h1 class="tbs-display text-2xl sm:text-4xl font-extrabold tbs-text-primary tracking-tight">
+        Đấu Trường Game Toán Học <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-teal-500 dark:from-sky-400 dark:to-teal-300">Khối 6 – 12</span>
+      </h1>
+      <p class="text-sm sm:text-base tbs-text-secondary mt-2 max-w-3xl leading-relaxed">
+        Chọn một trong 4 phân hệ game Toán học bên dưới: hóa thân Anh Hùng 3D chinh phục Đảo Nổi theo Chương/Bài (<strong>TBS Odyssey 3D</strong>), luyện tập thích ứng cá nhân (Adaptive Flow), đua tốc độ 3D WebGL Toán 10 hoặc tổ chức Game Show sân khấu 4 thiết bị Realtime.
+      </p>
+      <div class="mt-4 flex flex-wrap items-center gap-2.5">
+        <a href="../tao-de.html" class="px-4 py-2.5 rounded-2xl font-extrabold text-xs sm:text-sm bg-gradient-to-r from-emerald-600 to-teal-500 text-white shadow-lg shadow-emerald-600/25 hover:brightness-105 transition inline-flex items-center gap-2">
+          <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+          <span>Tạo Đề Cho Game từ BankQ-Hung (GV/Admin)</span>
+        </a>
+        <a href="../quan-tri.html" class="tbs-pill-btn py-2.5 px-3.5 text-xs">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+          <span>Quản trị &amp; Theo dõi HS</span>
+        </a>
+        <span id="hub-active-exam-pill" class="hidden px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/35 text-amber-700 dark:text-amber-300 text-xs font-bold"></span>
+      </div>
+    </section>
+
+    <!-- 8-Grade TBS Multiverse 3D Showcase -->
+    <section class="tbs-card rounded-3xl p-5 sm:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[11px] font-extrabold uppercase">🌌 TBS MULTIVERSE 3D · KHỐI 5 – KHỐI 12</span>
+          <h2 class="tbs-display text-lg sm:text-xl font-extrabold tbs-text-primary mt-1">8 Vũ Trụ Chinh Phục Toán Học 3D Độc Bản</h2>
+        </div>
+        <span class="text-xs tbs-text-muted">Mỗi khối 1 thế giới 3D · 2 Anh Hùng Nam/Nữ 4 bậc tiến hóa</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <a href="k5_dao_kho_bau_voxel_3d.html" class="tbs-surface-subtle hover:border-emerald-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-emerald-600 dark:text-emerald-300">KHỐI 5 · VOXEL 3D</span><span class="text-lg">🏝️</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Đảo Kho Báu Voxel 3D</div>
+          <div class="text-[11px] tbs-text-muted">Xây cầu vượt biển · 90 câu</div>
+        </a>
+        <a href="k6_vuong_quoc_nguyen_to_3d.html" class="tbs-surface-subtle hover:border-purple-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-purple-600 dark:text-purple-300">KHỐI 6 · FANTASY 3D</span><span class="text-lg">🔥</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Vương Quốc Nguyên Tố</div>
+          <div class="text-[11px] tbs-text-muted">4 Nguyên tố Phản ứng · 105 câu</div>
+        </a>
+        <a href="k7_hai_tac_bau_troi_3d.html" class="tbs-surface-subtle hover:border-amber-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-amber-600 dark:text-amber-300">KHỐI 7 · STEAMPUNK 3D</span><span class="text-lg">⚓</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Hải Tặc Bầu Trời 3D</div>
+          <div class="text-[11px] tbs-text-muted">Phi thuyền Đại Bác · 104 câu</div>
+        </a>
+        <a href="k8_cyber_ninja_3d.html" class="tbs-surface-subtle hover:border-rose-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-rose-600 dark:text-rose-300">KHỐI 8 · CYBER-NINJA</span><span class="text-lg">⚔️</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Học Viện Cyber-Ninja</div>
+          <div class="text-[11px] tbs-text-muted">Ảnh Phân Thân 3D · 104 câu</div>
+        </a>
+        <a href="k9_dau_truong_vuot_vu_mon_3d.html" class="tbs-surface-subtle hover:border-lime-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-lime-600 dark:text-lime-300">KHỐI 9 · BATTLE ROYALE</span><span class="text-lg">🎯</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Đấu Trường Vượt Vũ Môn</div>
+          <div class="text-[11px] tbs-text-muted">Vòng Bo 3D · Hòm Thính · 104 câu</div>
+        </a>
+        <a href="k10_cyberpunk_2099_3d.html" class="tbs-surface-subtle hover:border-cyan-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-cyan-600 dark:text-cyan-300">KHỐI 10 · CYBERPUNK 2099</span><span class="text-lg">🌃</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Đô Thị Cyberpunk 2099</div>
+          <div class="text-[11px] tbs-text-muted">Overclock 200% · 296 câu</div>
+        </a>
+        <a href="k11_du_hanh_lien_sao_3d.html" class="tbs-surface-subtle hover:border-indigo-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-indigo-600 dark:text-indigo-300">KHỐI 11 · INTERSTELLAR</span><span class="text-lg">🚀</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Du Hành Liên Sao 3D</div>
+          <div class="text-[11px] tbs-text-muted">6 Hành Tinh · Warp · 102 câu</div>
+        </a>
+        <a href="k12_tho_san_hang_s_3d.html" class="tbs-surface-subtle hover:border-amber-500 transition rounded-2xl p-3.5 block">
+          <div class="flex items-center justify-between"><span class="text-[10px] font-black text-amber-600 dark:text-amber-300">KHỐI 12 · S-RANK BOSS</span><span class="text-lg">👑</span></div>
+          <div class="font-extrabold text-sm tbs-text-primary mt-1">Thợ Săn Hạng S Thủ Khoa</div>
+          <div class="text-[11px] tbs-text-muted">ARISE! Hồn Binh 3D · 220 câu</div>
+        </a>
+      </div>
+    </section>
+
+    <!-- 4 Game Modules -->
+    <section class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <article class="tbs-card tbs-card-interactive rounded-3xl p-6 flex flex-col justify-between gap-5 ring-2 ring-amber-400/50">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/20 text-amber-700 dark:text-amber-300">MỚI · RPG 3D · KHỐI 10–12</span>
+            <span class="text-2xl">⚔️</span>
+          </div>
+          <h2 class="tbs-display text-lg font-extrabold tbs-text-primary">0. TBS Odyssey 3D — Hành Trình Chinh Phục</h2>
+          <p class="text-xs sm:text-sm tbs-text-secondary leading-relaxed">
+            Hóa thân <strong>Kỵ Sĩ Hùng Phong (Nam)</strong> hoặc <strong>Tinh Linh Minh Châu (Nữ)</strong> vượt Bản đồ Đảo Nổi 3D theo từng <strong>Ải (Chương) &amp; Màn (Bài)</strong> với 3 mức Dễ/TB/Khó, Phá Khiên 4 Lớp, Tuyệt Kỹ &amp; Trùm Ải 2 Pha!
+          </p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <a class="py-2.5 px-4 rounded-[0.875rem] font-extrabold text-sm bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-lg shadow-orange-500/25 hover:brightness-105 transition inline-flex items-center justify-center gap-2" href="04_Hanh_Trinh_Chinh_Phuc_3D.html">
+            <span>Khởi Hành Odyssey 3D</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a class="tbs-pill-btn justify-center text-[11px]" href="04_Hanh_Trinh_Chinh_Phuc_3D.html?view=map">🗺️ Mở thẳng Bản Đồ Đảo Nổi 3D</a>
+        </div>
+      </article>
+      <article class="tbs-card tbs-card-interactive rounded-3xl p-6 flex flex-col justify-between gap-5">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-blue-600/12 text-blue-700 dark:text-sky-300">GAME 2D &amp; LUYỆN FLOW</span>
+            <span class="text-2xl">🏰</span>
+          </div>
+          <h2 class="tbs-display text-lg font-extrabold tbs-text-primary">1. Thủ Thành Toán Học TBS</h2>
+          <p class="text-xs sm:text-sm tbs-text-secondary leading-relaxed">
+            Bảo vệ thành trì bằng tốc độ giải Toán KaTeX, luyện tập thích ứng độ khó (Adaptive Flow), nhận diện bẫy lỗi sai và Cổng GV <code>.tbs.json</code>.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <a class="tbs-btn-primary text-center py-2.5 px-4 text-sm inline-flex items-center justify-center gap-2" href="01_Dau_Truong_2D_Thu_Thanh_Flow.html?tab=td">
+            <span>Vào Thủ Thành 2D</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <div class="grid grid-cols-2 gap-1.5">
+            <a class="tbs-pill-btn justify-center text-[11px]" href="01_Dau_Truong_2D_Thu_Thanh_Flow.html?tab=solo">⚡ Luyện Flow</a>
+            <a class="tbs-pill-btn justify-center text-[11px]" href="01_Dau_Truong_2D_Thu_Thanh_Flow.html?tab=cms">🧩 Cổng GV</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="tbs-card tbs-card-interactive rounded-3xl p-6 flex flex-col justify-between gap-5">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-teal-600/12 text-teal-700 dark:text-teal-300">GAME 3D WEBGL · LỚP 10</span>
+            <span class="text-2xl">🏎️</span>
+          </div>
+          <h2 class="tbs-display text-lg font-extrabold tbs-text-primary">2. Đường Đua Cyber Toán 10</h2>
+          <p class="text-xs sm:text-sm tbs-text-secondary leading-relaxed">
+            Điều khiển phi thuyền 3D né chướng ngại và xuyên qua cổng đáp án Toán 10 (Tập hợp, Parabol, Vectơ, Oxy, Tổ hợp &amp; Xác suất).
+          </p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <a class="py-2.5 px-4 rounded-[0.875rem] font-extrabold text-sm bg-gradient-to-r from-teal-600 to-sky-600 text-white shadow-lg shadow-teal-600/25 hover:brightness-105 transition inline-flex items-center justify-center gap-2" href="02_Duong_Dua_3D_Toan10.html">
+            <span>Vào Đường Đua 3D</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <a class="tbs-pill-btn justify-center text-[11px]" href="data-mau/de-mau-toan10.tbs.json" download>
+            <i data-lucide="download" class="w-3 h-3"></i> Tải đề mẫu Toán 10 (.tbs.json)
+          </a>
+        </div>
+      </article>
+
+      <article class="tbs-card tbs-card-interactive rounded-3xl p-6 flex flex-col justify-between gap-5">
+        <div class="space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-500/15 text-amber-700 dark:text-amber-300">ĐẤU TRƯỜNG · 4 THIẾT BỊ</span>
+            <span class="text-2xl">📡</span>
+          </div>
+          <h2 class="tbs-display text-lg font-extrabold tbs-text-primary">3. Game Show Toán Realtime</h2>
+          <p class="text-xs sm:text-sm tbs-text-secondary leading-relaxed">
+            Tổ chức thi đấu sân khấu hội trường với MC Host, Màn hình LED, 4 máy bấm chuông Realtime (Firebase / LAN) và QR Khán giả.
+          </p>
+        </div>
+        <div class="flex flex-col gap-2">
+          <a class="py-2.5 px-4 rounded-[0.875rem] font-extrabold text-sm bg-gradient-to-r from-amber-500 to-orange-500 text-white shadow-lg shadow-amber-500/25 hover:brightness-105 transition inline-flex items-center justify-center gap-2" href="03_Game_Show_Toan_Realtime_4_Thiet_Bi.html">
+            <span>Mở Sân Khấu LIVE</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </a>
+          <div class="grid grid-cols-3 gap-1">
+            <a class="tbs-pill-btn justify-center text-[11px] px-1.5" href="03_Game_Show_Toan_Realtime_4_Thiet_Bi.html?role=mc">🎛️ MC</a>
+            <a class="tbs-pill-btn justify-center text-[11px] px-1.5" href="03_Game_Show_Toan_Realtime_4_Thiet_Bi.html?role=led">🖥️ LED</a>
+            <a class="tbs-pill-btn justify-center text-[11px] px-1.5" href="03_Game_Show_Toan_Realtime_4_Thiet_Bi.html?role=team&team=0">📱 Đội</a>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <footer class="mt-auto border-t border-slate-400/20 py-4">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 flex flex-wrap items-center justify-between gap-2 text-xs tbs-text-muted">
+      <span>VUI HỌC TOÁN TBS · Nhánh THCS &amp; THPT (Khối 6–12)</span>
+      <a href="../index.html" class="font-bold text-blue-600 dark:text-sky-400 hover:underline">← Quay về Cổng Hợp Nhất Liên Cấp</a>
+    </div>
+  </footer>
+
+<script>
+  if (window.TBS) {
+    TBS.initSubApp({
+      branch: 'secondary-hub',
+      rootUrl: '../index.html',
+      hideHeaderWhenEmbedded: false,
+      injectStandaloneNav: false
+    });
+  }
+  window.addEventListener('DOMContentLoaded', () => {
+    if (window.lucide) lucide.createIcons();
+    if (window.TBS) {
+      const ex = TBS.getActiveExam();
+      const pill = document.getElementById('hub-active-exam-pill');
+      if (ex && pill) {
+        const bk = ex.bank || ex;
+        const cnt = (bk.round1||[]).length + (bk.round2||[]).length + (bk.round3||[]).length + (bk.round4||[]).length;
+        pill.textContent = `🎯 Đề đang bật: ${ex.title || 'Bộ đề TBS'} (${cnt} câu)`;
+        pill.classList.remove('hidden');
+      }
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+[
+  {
+    "id": "sample_1",
+    "grade": 3,
+    "strand": "Số và phép tính",
+    "level": "Thông hiểu",
+    "text": "Tính giá trị biểu thức: 24 + 6 × 3",
+    "options": [
+      "42",
+      "90",
+      "33"
+    ],
+    "correct": 0,
+    "explain": "6 × 3 = 18; 24 + 18 = 42."
+  },
+  {
+    "id": "sample_2",
+    "grade": 5,
+    "strand": "Hình học và Đo lường",
+    "level": "Vận dụng",
+    "text": "Thể tích hình hộp chữ nhật dài 5 cm, rộng 3 cm, cao 2 cm là:",
+    "options": [
+      "30 cm³",
+      "15 cm³",
+      "20 cm³"
+    ],
+    "correct": 0,
+    "explain": "V = 5 × 3 × 2 = 30 cm³."
+  },
+  {
+    "id": "sample_3",
+    "grade": 4,
+    "strand": "Khoa học & Tự nhiên (STEM)",
+    "level": "Thông hiểu",
+    "text": "Nước sôi ở nhiệt độ bao nhiêu độ C (áp suất tiêu chuẩn)?",
+    "options": [
+      "100°C",
+      "50°C",
+      "0°C"
+    ],
+    "correct": 0,
+    "explain": "Nước sôi ở 100°C và đóng băng ở 0°C."
+  }
+]

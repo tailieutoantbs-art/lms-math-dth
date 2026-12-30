@@ -1,0 +1,201 @@
+{
+  "schema": "tbs-bankq-static-manifest/v4",
+  "generatedAt": "2026-12-27T07:34:53.938Z",
+  "totalQuestions": 1647,
+  "grades": {
+    "1": {
+      "grade": 1,
+      "count": 160,
+      "file": "/data/bankq-k1.json",
+      "byType": {
+        "MC": 100,
+        "TF": 40,
+        "SA": 10,
+        "ES": 10
+      },
+      "byLevel": {
+        "NB": 50,
+        "TH": 60,
+        "VD": 40,
+        "VDC": 10
+      },
+      "bytes": 158570
+    },
+    "2": {
+      "grade": 2,
+      "count": 12,
+      "file": "/data/bankq-k2.json",
+      "byType": {
+        "MC": 10,
+        "SA": 2
+      },
+      "byLevel": {
+        "NB": 7,
+        "TH": 4,
+        "VD": 1
+      },
+      "bytes": 10305
+    },
+    "3": {
+      "grade": 3,
+      "count": 12,
+      "file": "/data/bankq-k3.json",
+      "byType": {
+        "MC": 10,
+        "SA": 2
+      },
+      "byLevel": {
+        "NB": 5,
+        "TH": 5,
+        "VD": 2
+      },
+      "bytes": 10608
+    },
+    "4": {
+      "grade": 4,
+      "count": 12,
+      "file": "/data/bankq-k4.json",
+      "byType": {
+        "MC": 10,
+        "SA": 2
+      },
+      "byLevel": {
+        "NB": 4,
+        "TH": 6,
+        "VD": 2
+      },
+      "bytes": 11020
+    },
+    "5": {
+      "grade": 5,
+      "count": 90,
+      "file": "/data/bankq-k5.json",
+      "byType": {
+        "MC": 72,
+        "SA": 18
+      },
+      "byLevel": {
+        "NB": 36,
+        "TH": 36,
+        "VD": 18
+      },
+      "bytes": 86012
+    },
+    "6": {
+      "grade": 6,
+      "count": 129,
+      "file": "/data/bankq-k6.json",
+      "byType": {
+        "MC": 108,
+        "SA": 21
+      },
+      "byLevel": {
+        "NB": 54,
+        "TH": 54,
+        "VD": 21
+      },
+      "bytes": 116273
+    },
+    "7": {
+      "grade": 7,
+      "count": 127,
+      "file": "/data/bankq-k7.json",
+      "byType": {
+        "MC": 103,
+        "SA": 24
+      },
+      "byLevel": {
+        "NB": 51,
+        "TH": 52,
+        "VD": 24
+      },
+      "bytes": 117745
+    },
+    "8": {
+      "grade": 8,
+      "count": 128,
+      "file": "/data/bankq-k8.json",
+      "byType": {
+        "MC": 104,
+        "SA": 24
+      },
+      "byLevel": {
+        "NB": 50,
+        "TH": 54,
+        "VD": 24
+      },
+      "bytes": 118179
+    },
+    "9": {
+      "grade": 9,
+      "count": 126,
+      "file": "/data/bankq-k9.json",
+      "byType": {
+        "MC": 102,
+        "SA": 24
+      },
+      "byLevel": {
+        "NB": 49,
+        "TH": 53,
+        "VD": 24
+      },
+      "bytes": 115613
+    },
+    "10": {
+      "grade": 10,
+      "count": 321,
+      "file": "/data/bankq-k10.json",
+      "byType": {
+        "SA": 296,
+        "MC": 25
+      },
+      "byLevel": {
+        "NB": 96,
+        "TH": 139,
+        "VD": 86
+      },
+      "bytes": 446845
+    },
+    "11": {
+      "grade": 11,
+      "count": 127,
+      "file": "/data/bankq-k11.json",
+      "byType": {
+        "MC": 55,
+        "TF": 10,
+        "SA": 62
+      },
+      "byLevel": {
+        "NB": 52,
+        "TH": 49,
+        "VD": 23,
+        "VDC": 3
+      },
+      "bytes": 163616
+    },
+    "12": {
+      "grade": 12,
+      "count": 403,
+      "file": "/data/bankq-k12.json",
+      "byType": {
+        "MC": 234,
+        "TF": 72,
+        "SA": 95,
+        "ES": 2
+      },
+      "byLevel": {
+        "NB": 139,
+        "TH": 165,
+        "VD": 85,
+        "VDC": 14
+      },
+      "bytes": 532528
+    }
+  },
+  "taxonomy": {
+    "gradesCount": 12,
+    "chaptersCount": 105,
+    "lessonsCount": 385,
+    "file": "/data/taxonomy-k1-12.json"
+  }
+}

@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TBS ARENA LIVE — Hệ thống Game Show Realtime Đa Thiết Bị (Firebase &amp; LAN)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <!-- Firebase Compat SDK (loaded on demand when user connects their Firebase Spark project) -->
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
+  <link rel="stylesheet" href="../shared/tbs-theme.css" />
+  <script src="../shared/tbs-firebase-config.js"></script>
+  <script src="../shared/tbs-shell.js"></script>
+  <script src="../shared/tbs-auth.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap');
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #050c18;
+      color: #f1f5f9;
+      overflow-x: hidden;
+    }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+    .stage-bg {
+      background: radial-gradient(ellipse at top, rgba(14, 165, 233, 0.24), transparent 60%),
+                  linear-gradient(180deg, #0b1930 0%, #050c18 100%);
+    }
+    .buzzer-giant {
+      transition: transform 0.08s ease, box-shadow 0.15s ease;
+      box-shadow: 0 12px 35px -8px rgba(245, 158, 11, 0.55), inset 0 2px 4px rgba(255,255,255,0.4);
+    }
+    .buzzer-giant:active { transform: scale(0.95); }
+    .pulse-live { animation: pulseLive 1.8s infinite; }
+    @keyframes pulseLive {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.6); }
+      50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- TOP BAR: ROLE SWITCHER + CONNECTION STATUS -->
+  <header class="sticky top-0 z-40 bg-slate-950/92 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="tbs-logo-mark w-8 h-8 rounded-lg flex items-center justify-center font-extrabold text-white text-xs shrink-0">TBS</div>
+        <div class="truncate">
+          <div class="font-extrabold text-sm text-white truncate">TBS ARENA LIVE <span id="hdr-room-code" class="font-mono-num text-xs text-teal-300 ml-1">#TBS2026</span></div>
+          <div class="text-[11px] text-slate-400 hidden sm:block leading-none">Game Show Realtime Đa Thiết Bị (MC · LED · 4 Đội · QR Khán giả)</div>
+        </div>
+      </div>
+
+      <!-- 4 Device Role Switcher -->
+      <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-xl border border-slate-800 overflow-x-auto" aria-label="Chọn vai trò thiết bị">
+        <button class="role-tab px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-600 text-white shrink-0" data-role="mc">🎛️ MC Host</button>
+        <button class="role-tab px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white shrink-0" data-role="led">🖥️ Màn LED</button>
+        <button class="role-tab px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white shrink-0" data-role="team">📱 Thiết bị Đội</button>
+        <button class="role-tab px-2.5 py-1.5 rounded-lg text-xs font-bold text-slate-300 hover:text-white shrink-0" data-role="audience">🙋 QR Khán giả</button>
+      </nav>
+
+      <!-- Connection Status Button -->
+      <button id="btn-open-cloud" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-bold flex items-center gap-1.5 shrink-0">
+        <span id="conn-dot" class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+        <span id="conn-label" class="hidden sm:inline text-amber-300">Chế độ Local</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- TOAST -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-5 py-4">
+
+    <!-- =================================================== -->
+    <!-- ROLE 1: MC / HOST CONTROL CONSOLE                   -->
+    <!-- =================================================== -->
+    <section id="role-mc" class="role-view space-y-4">
+      <!-- Room & Device Links Strip -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-slate-400">MÃ PHÒNG:</span>
+          <input id="mc-room-input" type="text" value="TBS2026" class="font-mono-num uppercase bg-slate-950 border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold text-teal-300 w-28" />
+          <button id="mc-apply-room" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Áp dụng phòng</button>
+          <button id="mc-copy-links" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-sky-300 text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="link" class="w-3.5 h-3.5"></i> Sao chép Link 4 Đội &amp; LED
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button class="mc-round-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-sky-600 text-white" data-round="1">V1: Tiếp sức</button>
+          <button class="mc-round-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300" data-round="2">V2: Đ/S 4 ý</button>
+          <button class="mc-round-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300" data-round="3">V3: Bấm chuông</button>
+          <button class="mc-round-btn px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300" data-round="4">V4: QR Khán giả</button>
+        </div>
+      </div>
+
+      <!-- 4 Teams Live Status & Scores -->
+      <div id="mc-teams-bar" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+
+      <!-- MC Split Grid: Live Stage Preview + Host Action Controls -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Live Preview of Question + Incoming Team Answers -->
+        <div class="lg:col-span-8 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2">
+              <span id="mc-q-badge" class="px-2.5 py-1 rounded-md text-xs font-bold bg-sky-500/20 text-sky-300">VÒNG 1 · Câu 1/4</span>
+              <span id="mc-q-code" class="font-mono-num text-xs text-slate-400">12D1N1-01</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="mc-buzz-alert" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-300 text-xs font-extrabold"></span>
+              <span id="mc-timer-disp" class="font-mono-num text-lg font-extrabold px-3 py-0.5 rounded-lg bg-slate-950 border border-slate-700 text-teal-300">20s</span>
+            </div>
+          </div>
+
+          <div id="mc-q-preview" class="text-base sm:text-lg font-bold text-white leading-relaxed"></div>
+          <div id="mc-q-options-preview" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+          <!-- Real-time Incoming Submissions Table -->
+          <div class="pt-3 border-t border-slate-800">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-bold text-slate-400 uppercase tracking-wider">Tín hiệu gửi về từ 4 thiết bị đội thi (Realtime)</span>
+              <button id="mc-sim-teams" class="text-xs text-teal-400 hover:underline font-semibold">🧪 Giả lập 4 đội gửi bài</button>
+            </div>
+            <div id="mc-live-submissions" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+          </div>
+        </div>
+
+        <!-- MC Command Panel -->
+        <div class="lg:col-span-4 bg-slate-900/95 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+          <h2 class="text-sm font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-2">
+            <i data-lucide="radio" class="w-4 h-4 text-emerald-400"></i> Điều khiển Phát sóng Sân khấu
+          </h2>
+
+          <div class="grid grid-cols-2 gap-2">
+            <button id="mc-btn-timer" class="py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">▶ Chạy / Dừng giờ</button>
+            <button id="mc-btn-grade" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">✅ Chốt &amp; Chấm điểm</button>
+            <button id="mc-btn-prev" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">← Câu trước</button>
+            <button id="mc-btn-next" class="py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold">Câu tiếp →</button>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-800">
+            <button id="mc-btn-solution" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 text-xs font-bold">✨ Chiếu / Ẩn Lời giải lên LED</button>
+            <button id="mc-btn-unlock-buzz" class="w-full py-2 px-3 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold">🔔 Mở khóa chuông 4 Đội (Vòng 3)</button>
+            <button id="mc-btn-toggle-qr" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">📱 Bật / Tắt Cổng QR Khán giả</button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800 space-y-2">
+            <div class="text-[11px] font-bold text-slate-400 uppercase">Nạp bộ đề .tbs.json trực tiếp</div>
+            <label class="cursor-pointer w-full py-2 px-3 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-sky-300 flex items-center justify-center gap-1.5">
+              <i data-lucide="upload" class="w-3.5 h-3.5"></i> Chọn file .tbs.json
+              <input type="file" id="mc-import-json" accept=".json,.tbs.json" class="hidden" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================== -->
+    <!-- ROLE 2: FULLSCREEN STAGE LED DISPLAY                -->
+    <!-- =================================================== -->
+    <section id="role-led" class="role-view hidden">
+      <div class="stage-bg border border-sky-500/30 rounded-3xl p-5 sm:p-8 min-h-[76vh] flex flex-col justify-between shadow-2xl">
+        <!-- Top LED Scoreboard -->
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <span id="led-round-tag" class="px-3.5 py-1.5 rounded-xl bg-sky-500/20 border border-sky-400/40 text-sky-200 font-extrabold text-sm tracking-wide">VÒNG 1 · KHỞI ĐỘNG TIẾP SỨC</span>
+              <span id="led-code-tag" class="font-mono-num text-sm text-slate-400">12D1N1-01</span>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="led-buzz-banner" class="hidden px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-extrabold text-sm"></span>
+              <div id="led-clock" class="font-mono-num text-3xl sm:text-4xl font-extrabold text-teal-300 bg-slate-950/85 px-5 py-1.5 rounded-2xl border border-teal-500/40">20s</div>
+            </div>
+          </div>
+
+          <div id="led-scoreboard" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Center Big Question Display -->
+        <div class="my-6 space-y-5">
+          <div id="led-question-text" class="text-xl sm:text-3xl font-extrabold text-white leading-snug"></div>
+          <div id="led-options-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+
+          <!-- LED Solution Box -->
+          <div id="led-sol-panel" class="hidden p-4 rounded-2xl bg-emerald-950/70 border border-emerald-400/50 text-emerald-100 text-base"></div>
+
+          <!-- LED Live Audience QR Panel -->
+          <div id="led-audience-panel" class="hidden p-5 rounded-2xl bg-indigo-950/80 border border-indigo-400/50 flex flex-col sm:flex-row items-center gap-6">
+            <div class="bg-white p-3 rounded-2xl text-center shrink-0">
+              <div class="text-[11px] font-extrabold text-slate-900 mb-1">QUÉT QR CỨU TRỢ</div>
+              <svg width="116" height="116" viewBox="0 0 88 88" aria-label="Mã QR Khán giả">
+                <rect width="88" height="88" fill="#ffffff"/>
+                <rect x="6" y="6" width="24" height="24" fill="#0f172a"/><rect x="10" y="10" width="16" height="16" fill="#fff"/><rect x="14" y="14" width="8" height="8" fill="#0f172a"/>
+                <rect x="58" y="6" width="24" height="24" fill="#0f172a"/><rect x="62" y="10" width="16" height="16" fill="#fff"/><rect x="66" y="14" width="8" height="8" fill="#0f172a"/>
+                <rect x="6" y="58" width="24" height="24" fill="#0f172a"/><rect x="10" y="62" width="16" height="16" fill="#fff"/><rect x="14" y="66" width="8" height="8" fill="#0f172a"/>
+                <rect x="36" y="10" width="6" height="6" fill="#0284c7"/><rect x="46" y="10" width="6" height="6" fill="#0f172a"/><rect x="36" y="20" width="16" height="6" fill="#0f172a"/>
+                <rect x="10" y="36" width="12" height="6" fill="#0f172a"/><rect x="28" y="36" width="12" height="12" fill="#0d9488"/><rect x="46" y="36" width="14" height="6" fill="#0f172a"/><rect x="66" y="36" width="14" height="6" fill="#0284c7"/>
+                <rect x="10" y="46" width="10" height="6" fill="#0284c7"/><rect x="46" y="48" width="10" height="10" fill="#0f172a"/><rect x="62" y="48" width="18" height="6" fill="#0f172a"/>
+                <rect x="36" y="62" width="8" height="18" fill="#0f172a"/><rect x="50" y="64" width="12" height="6" fill="#0d9488"/><rect x="68" y="60" width="12" height="20" fill="#0f172a"/>
+              </svg>
+              <div id="led-qr-room-lbl" class="font-mono-num text-xs font-extrabold text-sky-700 mt-1">PHÒNG: TBS2026</div>
+            </div>
+            <div class="flex-1 w-full space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="text-lg font-extrabold text-white">📱 Bình chọn Cứu trợ Khán giả trực tiếp</span>
+                <span id="led-aud-total" class="font-mono-num text-sm font-bold text-teal-300">0 lượt bình chọn</span>
+              </div>
+              <div id="led-aud-bars" class="space-y-2"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="text-center text-xs text-slate-400 border-t border-slate-800/80 pt-3">
+          TRƯỜNG TH, THCS VÀ THPT THANH BÌNH · HỆ THỐNG ĐẤU TRƯỜNG GAME SHOW TOÁN HỌC TBS LIVE
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================== -->
+    <!-- ROLE 3: TEAM REPRESENTATIVE DEVICE (TABLET / PHONE) -->
+    <!-- =================================================== -->
+    <section id="role-team" class="role-view hidden max-w-xl mx-auto space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-slate-400 font-semibold">THIẾT BỊ ĐỘI ĐẠI DIỆN</div>
+          <select id="team-identity-select" class="mt-1 bg-slate-950 border border-sky-500/40 rounded-xl px-3 py-1.5 text-sm font-extrabold text-sky-300">
+            <option value="0">Đội 1: 12A1 · Lượng Tử</option>
+            <option value="1">Đội 2: 12A2 · Vectơ</option>
+            <option value="2">Đội 3: 11A1 · Parabol</option>
+            <option value="3">Đội 4: 10A1 · Newton</option>
+          </select>
+        </div>
+        <div class="text-right">
+          <div class="text-[11px] text-slate-400">ĐIỂM HIỆN TẠI</div>
+          <div id="team-my-score" class="font-mono-num text-2xl font-extrabold text-teal-300">0</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900/95 border border-slate-800 rounded-3xl p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <span id="team-round-lbl" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 text-xs font-bold">VÒNG 1</span>
+          <span id="team-clock-lbl" class="font-mono-num text-base font-extrabold text-white">20s</span>
+        </div>
+        <div id="team-q-text" class="text-base font-bold text-white leading-relaxed"></div>
+        <div id="team-action-zone" class="space-y-3"></div>
+        <div id="team-submit-status" class="text-center text-xs font-semibold text-teal-300 min-h-[20px]"></div>
+      </div>
+    </section>
+
+    <!-- =================================================== -->
+    <!-- ROLE 4: AUDIENCE QR RESCUE PHONE VIEW               -->
+    <!-- =================================================== -->
+    <section id="role-audience" class="role-view hidden max-w-md mx-auto space-y-4">
+      <div class="bg-gradient-to-br from-indigo-950 to-slate-900 border border-indigo-500/40 rounded-3xl p-6 space-y-4 text-center shadow-2xl">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-bold">
+          🙋 KHÁN GIẢ HỘI TRƯỜNG · PHÒNG <span id="aud-room-lbl" class="font-mono-num">TBS2026</span>
+        </div>
+        <h2 class="text-xl font-extrabold text-white">Cứu trợ Đội đại diện</h2>
+        <div id="aud-q-text" class="text-sm font-semibold text-slate-200 bg-slate-950/60 p-3.5 rounded-2xl border border-slate-800 text-left"></div>
+        <div id="aud-vote-buttons" class="grid grid-cols-1 gap-2.5"></div>
+        <div id="aud-vote-msg" class="text-xs font-bold text-teal-300 min-h-[20px]"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- FIREBASE CLOUD / LAN CONNECTION MODAL -->
+  <div id="cloud-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl max-w-lg w-full p-5 sm:p-6 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-white flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-sky-400"></i> Kết nối Firebase Realtime (Spark Miễn phí)
+        </h3>
+        <button id="btn-close-cloud" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Để <strong>4 máy tính bảng của 4 đội</strong> và <strong>điện thoại khán giả</strong> kết nối thật qua Internet, dán đoạn cấu hình <code>firebaseConfig</code> (JSON) từ Firebase Console của thầy vào ô dưới đây. Nếu để trống, ứng dụng chạy mượt ở chế độ <strong>Local + BroadcastChannel</strong> để demo ngay.
+      </p>
+      <textarea id="inp-firebase-config" rows="6" class="w-full font-mono-num text-xs bg-slate-950 border border-slate-700 rounded-xl p-3 text-teal-300" placeholder='{
+  "apiKey": "AIzaSy...",
+  "authDomain": "vui-hoc-toan-tbs.firebaseapp.com",
+  "databaseURL": "https://vui-hoc-toan-tbs-default-rtdb.asia-southeast1.firebasedatabase.app",
+  "projectId": "vui-hoc-toan-tbs"
+}'></textarea>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button id="btn-disconnect-fb" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">Dùng chế độ Local</button>
+        <button id="btn-connect-fb" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold">🔌 Kết nối Firebase Live</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// =========================================================================
+// 1. WEB AUDIO SYNTHESIZER & MATH FORMATTER
+// =========================================================================
+const SFX = (() => {
+  let ctx = null;
+  function tone(f, d, type = 'triangle', vol = 0.14, delay = 0) {
+    try {
+      if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+      if (!ctx) return; if (ctx.state === 'suspended') ctx.resume();
+      const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f, t);
+      g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+      o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d);
+    } catch (e) {}
+  }
+  return {
+    tick: () => tone(880, 0.05, 'triangle', 0.08),
+    bell: () => { tone(1046, 0.22, 'sine', 0.18); tone(1318, 0.3, 'triangle', 0.14, 0.04); },
+    correct: () => { tone(523, 0.1, 'triangle', 0.16); tone(659, 0.12, 'triangle', 0.16, 0.08); tone(880, 0.24, 'triangle', 0.18, 0.16); },
+    wrong: () => { tone(200, 0.2, 'sawtooth', 0.12); tone(150, 0.26, 'sawtooth', 0.1, 0.12); }
+  };
+})();
+
+function fmtMath(s) {
+  if (window.TBS && typeof TBS.renderRichMath === 'function') {
+    return TBS.renderRichMath(s);
+  }
+  return String(s || '')
+    .replace(/\$([^$]+)\$/g, '$1')
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^}]+)\}/g, '√($1)')
+    .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
+    .replace(/\\mathbb\{R\}/g, 'ℝ').replace(/\\setminus/g, ' \\ ')
+    .replace(/\\log_([0-9a-zA-Z]+)/g, 'log<sub>$1</sub>')
+    .replace(/\\int_([^\s^]+)\^([^\s]+)/g, '∫<sub>$1</sub><sup>$2</sup> ')
+    .replace(/\\cdot/g, '·').replace(/\\ne/g, '≠').replace(/\\le/g, '≤').replace(/\\ge/g, '≥')
+    .replace(/\\infty/g, '∞').replace(/\\circ/g, '°').replace(/\\Rightarrow/g, '⇒').replace(/\\Leftrightarrow/g, '⇔')
+    .replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^4/g, '⁴')
+    .replace(/_([0-9a-zA-Z]+)/g, '<sub>$1</sub>');
+}
+
+function toast(msg, kind = 'info') {
+  const box = document.getElementById('toast-box');
+  const cls = { info: 'bg-slate-800 border-sky-500/50 text-sky-100', ok: 'bg-emerald-950 border-emerald-500/60 text-emerald-100', warn: 'bg-amber-950 border-amber-500/60 text-amber-100', err: 'bg-rose-950 border-rose-500/60 text-rose-100' };
+  const d = document.createElement('div');
+  d.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs font-bold shadow-xl ${cls[kind] || cls.info}`;
+  d.textContent = msg;
+  box.appendChild(d);
+  setTimeout(() => { d.style.opacity = '0'; setTimeout(() => d.remove(), 250); }, 2800);
+}
+
+// =========================================================================
+// 2. QUESTION BANK & REALTIME ROOM STATE
+// =========================================================================
+const DEFAULT_BANK = {
+  1: [
+    { idCode: '12D1N1-01', text: 'Hàm số $y = x^3 - 3x^2 + 2$ đạt cực tiểu tại điểm nào?', options: ['$x = 0$', '$x = 2$', '$x = -2$', '$x = 1$'], answer: 1, solution: '$y\' = 3x^2 - 6x = 0 \\Leftrightarrow x = 0, x = 2$. Vì $y\'\'(2) = 6 > 0$ nên đạt cực tiểu tại $x = 2$.' },
+    { idCode: '10D2H1-01', text: 'Tọa độ đỉnh $I$ của parabol $y = x^2 - 6x + 5$ là:', options: ['$I(3; -4)$', '$I(-3; 32)$', '$I(3; 4)$', '$I(6; 5)$'], answer: 0, solution: '$x_I = -b/(2a) = 3 \\Rightarrow y_I = 9 - 18 + 5 = -4$. Vậy $I(3; -4)$.' },
+    { idCode: '11D2N1-02', text: 'Nghiệm của phương trình $\\log_2(x - 1) = 3$ là:', options: ['$x = 7$', '$x = 8$', '$x = 9$', '$x = 10$'], answer: 2, solution: '$x - 1 = 2^3 = 8 \\Rightarrow x = 9$ (thỏa mãn $x > 1$).' },
+    { idCode: '10H3H1-01', text: 'Khoảng cách từ $M(1; 2)$ đến đường thẳng $3x + 4y - 1 = 0$ bằng:', options: ['$10$', '$2$', '$5$', '$1$'], answer: 1, solution: '$d = |3(1) + 4(2) - 1| / \\sqrt{3^2 + 4^2} = 10 / 5 = 2$.' }
+  ],
+  2: [
+    {
+      idCode: '12D1H2-01', text: 'Cho hàm số $y = \\frac{2x - 1}{x - 1}$. Chọn Đúng/Sai cho 4 mệnh đề:',
+      statements: [
+        { lbl: 'a)', text: 'Tập xác định $D = \\mathbb{R} \\setminus \\{1\\}$.', isTrue: true },
+        { lbl: 'b)', text: 'Đạo hàm $y\' = \\frac{1}{(x-1)^2} > 0$.', isTrue: false },
+        { lbl: 'c)', text: 'Đồ thị có tiệm cận ngang $y = 2$.', isTrue: true },
+        { lbl: 'd)', text: 'Hàm số đồng biến trên $(1; +\\infty)$.', isTrue: false }
+      ],
+      solution: 'Đáp án: a) Đúng · b) Sai ($y\' = -1/(x-1)^2 < 0$) · c) Đúng · d) Sai (hàm nghịch biến).'
+    },
+    {
+      idCode: '10D2H1-02', text: 'Cho hàm số bậc hai $y = x^2 - 4x + 3$. Chọn Đúng/Sai cho 4 mệnh đề:',
+      statements: [
+        { lbl: 'a)', text: 'Trục đối xứng là $x = 2$.', isTrue: true },
+        { lbl: 'b)', text: 'Tọa độ đỉnh là $I(2; -1)$.', isTrue: true },
+        { lbl: 'c)', text: 'Cắt trục hoành tại $x = 1$ và $x = 3$.', isTrue: true },
+        { lbl: 'd)', text: 'Giá trị lớn nhất của hàm số bằng $-1$.', isTrue: false }
+      ],
+      solution: 'Đáp án: a) Đúng · b) Đúng · c) Đúng · d) Sai ($a = 1 > 0$ nên $-1$ là giá trị NHỎ nhất).'
+    }
+  ],
+  3: [
+    { idCode: '12D3V1-01', text: 'Tính tích phân $I = \\int_0^2 (3x^2 + 2x)\\,dx$. (Bấm chuông giành quyền và nhập số nguyên)', answer: '12', solution: '$I = (x^3 + x^2)|_0^2 = 8 + 4 = 12$.' },
+    { idCode: '10D4H2-01', text: 'Tìm hệ số của $x^2$ trong khai triển nhị thức Newton $(x + 2)^4$.', answer: '24', solution: 'Số hạng chứa $x^2$ là $C_4^2 \\cdot x^2 \\cdot 2^2 = 6 \\cdot 4 \\cdot x^2 = 24x^2$.' }
+  ],
+  4: [
+    { idCode: '12D3C1-01', text: 'Cổng chào Parabol Trường Thanh Bình rộng $8\\text{ m}$, cao $6\\text{ m}$. Tính diện tích mặt cắt cổng ($\\text{m}^2$)?', options: ['24 m²', '32 m²', '36 m²', '48 m²'], answer: '32', solution: 'Diện tích parabol $S = \\frac{2}{3} \\cdot \\text{rộng} \\cdot \\text{cao} = \\frac{2}{3} \\cdot 8 \\cdot 6 = 32\\text{ m}^2$.' },
+    { idCode: '10D2V1-01', text: 'Quả bóng bay theo quỹ đạo $h(t) = -5t^2 + 20t$ (m). Độ cao lớn nhất quả bóng đạt được là bao nhiêu mét?', options: ['15 m', '20 m', '25 m', '40 m'], answer: '20', solution: 'Đỉnh parabol tại $t = 2\\text{ s} \\Rightarrow h_{\\max} = -5(4) + 20(2) = 20\\text{ m}$.' }
+  ]
+};
+
+const appState = {
+  role: 'mc', // 'mc' | 'led' | 'team' | 'audience'
+  myTeamId: 0,
+  roomId: 'TBS2026',
+  fbConnected: false,
+  fbDb: null,
+  fbRef: null,
+  timerInterval: null,
+  audVotedKey: null,
+  bank: JSON.parse(JSON.stringify(DEFAULT_BANK)),
+  // Synced room payload
+  room: {
+    round: 1,
+    qIdx: 0,
+    timer: 20,
+    timerRunning: false,
+    revealed: false,
+    showSolution: false,
+    qrOpen: false,
+    teams: [
+      { id: 0, name: 'Đội 12A1 · Lượng Tử', score: 0, color: 'sky' },
+      { id: 1, name: 'Đội 12A2 · Vectơ', score: 0, color: 'teal' },
+      { id: 2, name: 'Đội 11A1 · Parabol', score: 0, color: 'amber' },
+      { id: 3, name: 'Đội 10A1 · Newton', score: 0, color: 'rose' }
+    ],
+    submissions: {}, // teamId -> { val, star, shield, timeMs }
+    buzzer: null,    // { teamId, timeMs }
+    audVotes: [0, 0, 0, 0]
+  }
+};
+
+// =========================================================================
+// 3. REALTIME TRANSPORT LAYER (FIREBASE RTDB + BROADCASTCHANNEL FALLBACK)
+// =========================================================================
+let bc = null;
+try { if (typeof BroadcastChannel !== 'undefined') bc = new BroadcastChannel('tbs-live-realtime'); } catch (e) {}
+
+function pushRoomState() {
+  if (appState.fbConnected && appState.fbRef) {
+    try { appState.fbRef.set(appState.room); } catch (e) {}
+  }
+  if (bc) {
+    try { bc.postMessage({ type: 'ROOM_SYNC', roomId: appState.roomId, room: appState.room }); } catch (e) {}
+  }
+  renderAllRoles();
+}
+
+function submitTeamPayload(teamId, payload) {
+  if (appState.fbConnected && appState.fbRef) {
+    try { appState.fbRef.child('submissions/' + teamId).set(payload); return; } catch (e) {}
+  }
+  appState.room.submissions[teamId] = payload;
+  pushRoomState();
+}
+
+function submitTeamBuzz(teamId) {
+  if (appState.room.buzzer) return;
+  const payload = { teamId, timeMs: Date.now() % 10000 };
+  if (appState.fbConnected && appState.fbRef) {
+    try {
+      appState.fbRef.child('buzzer').transaction(cur => cur ? undefined : payload);
+      return;
+    } catch (e) {}
+  }
+  appState.room.buzzer = payload;
+  SFX.bell();
+  pushRoomState();
+}
+
+function submitAudienceVote(optIdx) {
+  if (appState.fbConnected && appState.fbRef) {
+    try {
+      appState.fbRef.child('audVotes/' + optIdx).transaction(v => (v || 0) + 1);
+      return;
+    } catch (e) {}
+  }
+  appState.room.audVotes[optIdx] = (appState.room.audVotes[optIdx] || 0) + 1;
+  pushRoomState();
+}
+
+if (bc) {
+  bc.onmessage = ev => {
+    const d = ev.data;
+    if (d && d.type === 'ROOM_SYNC' && d.roomId === appState.roomId) {
+      appState.room = d.room;
+      renderAllRoles();
+    }
+  };
+}
+
+function connectFirebase(cfgObj) {
+  try {
+    if (!window.firebase) { toast('Thư viện Firebase chưa tải được trên trình duyệt.', 'err'); return; }
+    const appName = 'tbs-live-' + Date.now();
+    const fbApp = window.firebase.initializeApp(cfgObj, appName);
+    appState.fbDb = fbApp.database();
+    if (appState.fbRef) appState.fbRef.off();
+    appState.fbRef = appState.fbDb.ref('tbs_rooms/' + appState.roomId);
+    appState.fbConnected = true;
+
+    appState.fbRef.on('value', snap => {
+      const val = snap.val();
+      if (val) {
+        appState.room = { ...appState.room, ...val, submissions: val.submissions || {}, audVotes: val.audVotes || [0, 0, 0, 0] };
+        renderAllRoles();
+      } else if (appState.role === 'mc') {
+        appState.fbRef.set(appState.room);
+      }
+    });
+
+    try { localStorage.setItem('tbs_fb_cfg', JSON.stringify(cfgObj)); } catch (e) {}
+    document.getElementById('conn-dot').className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 pulse-live';
+    document.getElementById('conn-label').textContent = 'Firebase LIVE';
+    document.getElementById('conn-label').className = 'hidden sm:inline text-emerald-300';
+    document.getElementById('cloud-modal').classList.add('hidden');
+    toast('✅ Đã kết nối Firebase Realtime Database thành công!', 'ok');
+  } catch (err) {
+    toast('❌ Cấu hình Firebase chưa đúng hoặc thiếu databaseURL.', 'err');
+  }
+}
+
+// =========================================================================
+// 4. RENDERING ALL 4 DEVICE ROLES
+// =========================================================================
+function getQ() {
+  const list = appState.bank[appState.room.round] || [];
+  return list[Math.min(appState.room.qIdx, list.length - 1)] || list[0];
+}
+
+function renderAllRoles() {
+  document.getElementById('hdr-room-code').textContent = '#' + appState.roomId;
+  document.getElementById('led-qr-room-lbl').textContent = 'PHÒNG: ' + appState.roomId;
+  document.getElementById('aud-room-lbl').textContent = appState.roomId;
+  renderMC();
+  renderLED();
+  renderTeamDevice();
+  renderAudienceView();
+}
+
+function renderMC() {
+  const r = appState.room, q = getQ();
+  const list = appState.bank[r.round] || [];
+  document.getElementById('mc-q-badge').textContent = `VÒNG ${r.round} · Câu ${r.qIdx + 1}/${list.length}`;
+  document.getElementById('mc-q-code').textContent = q ? q.idCode : '';
+  document.getElementById('mc-timer-disp').textContent = `${r.timer}s`;
+
+  const buzzEl = document.getElementById('mc-buzz-alert');
+  if (r.buzzer) {
+    const t = r.teams[r.buzzer.teamId];
+    buzzEl.textContent = `🔔 ${t.name} bấm chuông!`;
+    buzzEl.classList.remove('hidden');
+  } else buzzEl.classList.add('hidden');
+
+  // Teams Score Bar
+  document.getElementById('mc-teams-bar').innerHTML = r.teams.map(t => `
+    <div class="p-3 rounded-2xl bg-slate-900/90 border border-slate-800 flex items-center justify-between">
+      <div class="min-w-0">
+        <div class="text-xs font-bold text-white truncate">${t.name}</div>
+        <div class="font-mono-num text-xl font-extrabold text-teal-300">${t.score}đ</div>
+      </div>
+      <div class="flex gap-1">
+        <button class="mc-pts px-2 py-1 rounded-lg bg-rose-950 text-rose-300 text-xs font-bold" data-id="${t.id}" data-d="-10">-10</button>
+        <button class="mc-pts px-2 py-1 rounded-lg bg-emerald-950 text-emerald-300 text-xs font-bold" data-id="${t.id}" data-d="20">+20</button>
+      </div>
+    </div>
+  `).join('');
+  document.querySelectorAll('.mc-pts').forEach(b => b.addEventListener('click', () => {
+    r.teams[Number(b.dataset.id)].score = Math.max(0, r.teams[Number(b.dataset.id)].score + Number(b.dataset.d));
+    SFX.tick(); pushRoomState();
+  }));
+
+  if (!q) return;
+  document.getElementById('mc-q-preview').innerHTML = fmtMath(q.text);
+  const optWrap = document.getElementById('mc-q-options-preview');
+  if (r.round === 1 || r.round === 4) {
+    optWrap.innerHTML = (q.options || []).map((o, i) => `
+      <div class="p-2.5 rounded-xl border text-xs ${r.revealed && (i === q.answer || o.startsWith(String(q.answer))) ? 'bg-emerald-600/30 border-emerald-400 text-white font-bold' : 'bg-slate-950 border-slate-800 text-slate-300'}">
+        <strong class="text-sky-300 mr-1">${['A','B','C','D'][i]}.</strong> ${fmtMath(o)}
+      </div>
+    `).join('');
+  } else if (r.round === 2) {
+    optWrap.innerHTML = (q.statements || []).map(st => `
+      <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-200 flex justify-between gap-2">
+        <span><strong class="text-sky-300">${st.lbl}</strong> ${fmtMath(st.text)}</span>
+        ${r.revealed ? `<span class="font-bold ${st.isTrue ? 'text-emerald-400' : 'text-rose-400'}">${st.isTrue ? 'ĐÚNG' : 'SAI'}</span>` : ''}
+      </div>
+    `).join('');
+  } else {
+    optWrap.innerHTML = `<div class="col-span-2 p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs text-amber-200">Đáp án chuẩn Vòng 3: <strong class="font-mono-num text-base text-white ml-1">${r.revealed ? q.answer : '•••• (Ẩn tới khi MC chốt)'}</strong></div>`;
+  }
+
+  // Incoming Team Submissions
+  document.getElementById('mc-live-submissions').innerHTML = r.teams.map(t => {
+    const sub = r.submissions[t.id];
+    let valText = 'Đang chờ...';
+    if (sub) {
+      if (r.round === 1) valText = `Chọn ${['A','B','C','D'][sub.val]}`;
+      else if (r.round === 2) valText = (sub.val || []).map(v => v ? 'Đ' : 'S').join('-');
+      else valText = `Đáp án: ${sub.val}${sub.star ? ' ⭐x2' : ''}`;
+    }
+    return `
+      <div class="p-2.5 rounded-xl border ${sub ? 'bg-teal-950/40 border-teal-500/40' : 'bg-slate-950 border-slate-800'} text-xs">
+        <div class="font-bold text-slate-200 truncate">${t.name}</div>
+        <div class="font-mono-num text-[11px] ${sub ? 'text-teal-300 font-bold' : 'text-slate-500'} mt-0.5">${valText}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function renderLED() {
+  const r = appState.room, q = getQ();
+  const rNames = { 1: 'VÒNG 1 · KHỞI ĐỘNG TIẾP SỨC', 2: 'VÒNG 2 · ĐÚNG / SAI 4 Ý BGD 2025', 3: 'VÒNG 3 · CƯỚP CỜ CHIẾN THUẬT', 4: 'VÒNG 4 · ĐỈNH CAO & QR KHÁN GIẢ' };
+  document.getElementById('led-round-tag').textContent = rNames[r.round];
+  document.getElementById('led-code-tag').textContent = q ? q.idCode : '';
+  document.getElementById('led-clock').textContent = `${r.timer}s`;
+
+  const buzz = document.getElementById('led-buzz-banner');
+  if (r.buzzer) { buzz.textContent = `🔔 ${r.teams[r.buzzer.teamId].name} GIÀNH QUYỀN TRẢ LỜI!`; buzz.classList.remove('hidden'); }
+  else buzz.classList.add('hidden');
+
+  const maxPts = Math.max(...r.teams.map(t => t.score), 1);
+  document.getElementById('led-scoreboard').innerHTML = r.teams.map(t => `
+    <div class="p-3.5 rounded-2xl bg-slate-950/75 border ${t.score === maxPts && t.score > 0 ? 'border-amber-400 ring-1 ring-amber-400/50' : 'border-slate-800'} flex items-center justify-between">
+      <span class="text-sm font-extrabold text-white truncate">${t.name}</span>
+      <span class="font-mono-num text-2xl font-extrabold text-teal-300">${t.score}</span>
+    </div>
+  `).join('');
+
+  if (!q) return;
+  document.getElementById('led-question-text').innerHTML = fmtMath(q.text);
+  const grid = document.getElementById('led-options-grid');
+  if (r.round === 1 || r.round === 4) {
+    grid.innerHTML = (q.options || []).map((o, i) => `
+      <div class="p-4 rounded-2xl border text-lg font-bold flex items-center gap-3 ${r.revealed && (i === q.answer || o.startsWith(String(q.answer))) ? 'bg-emerald-600/35 border-emerald-400 text-white' : 'bg-slate-900/80 border-slate-700 text-slate-100'}">
+        <span class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-300 flex items-center justify-center shrink-0">${['A','B','C','D'][i]}</span>
+        <span>${fmtMath(o)}</span>
+      </div>
+    `).join('');
+  } else if (r.round === 2) {
+    grid.innerHTML = (q.statements || []).map(st => `
+      <div class="p-4 rounded-2xl bg-slate-900/85 border border-slate-700 text-base text-white flex items-center justify-between gap-3">
+        <span><strong class="text-sky-300 mr-1.5">${st.lbl}</strong>${fmtMath(st.text)}</span>
+        ${r.revealed ? `<span class="px-2.5 py-1 rounded-lg font-extrabold text-xs ${st.isTrue ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'}">${st.isTrue ? 'ĐÚNG' : 'SAI'}</span>` : ''}
+      </div>
+    `).join('');
+  } else {
+    grid.innerHTML = `<div class="col-span-2 p-5 rounded-2xl bg-slate-900/80 border border-slate-700 text-center text-lg font-bold text-amber-200">${r.revealed ? `ĐÁP ÁN CHÍNH XÁC: <span class="font-mono-num text-3xl text-emerald-300 ml-2">${q.answer}</span>` : 'Các đội bấm chuông trên máy tính bảng để giành quyền trả lời!'}</div>`;
+  }
+
+  const sol = document.getElementById('led-sol-panel');
+  if (r.showSolution && q.solution) {
+    sol.classList.remove('hidden');
+    sol.innerHTML = `<strong>✨ Lời giải chi tiết:</strong> ${fmtMath(q.solution)}`;
+  } else sol.classList.add('hidden');
+
+  // Audience QR Panel on LED
+  const audPanel = document.getElementById('led-audience-panel');
+  if (r.qrOpen) {
+    audPanel.classList.remove('hidden');
+    const total = (r.audVotes || []).reduce((a, b) => a + b, 0);
+    document.getElementById('led-aud-total').textContent = `${total} lượt bình chọn`;
+    const labels = (q.options && q.options.length) ? q.options : ['Phương án A', 'Phương án B', 'Phương án C', 'Phương án D'];
+    document.getElementById('led-aud-bars').innerHTML = labels.map((lb, i) => {
+      const cnt = (r.audVotes && r.audVotes[i]) || 0;
+      const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+      return `
+        <div class="text-sm">
+          <div class="flex justify-between text-indigo-100 mb-0.5"><span><strong>${['A','B','C','D'][i]}.</strong> ${fmtMath(lb)}</span><span class="font-mono-num font-bold">${pct}% (${cnt})</span></div>
+          <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden"><div class="h-full bg-teal-400 transition-all duration-300" style="width:${pct}%"></div></div>
+        </div>
+      `;
+    }).join('');
+  } else audPanel.classList.add('hidden');
+}
+
+let localTeamTF = [true, true, true, true];
+let localTeamStar = false;
+
+function renderTeamDevice() {
+  const r = appState.room, q = getQ();
+  const me = r.teams[appState.myTeamId] || r.teams[0];
+  document.getElementById('team-my-score').textContent = me.score;
+  document.getElementById('team-round-lbl').textContent = `VÒNG ${r.round}`;
+  document.getElementById('team-clock-lbl').textContent = `${r.timer}s`;
+  if (!q) return;
+  document.getElementById('team-q-text').innerHTML = fmtMath(q.text);
+
+  const zone = document.getElementById('team-action-zone');
+  const status = document.getElementById('team-submit-status');
+  const mySub = r.submissions[appState.myTeamId];
+  status.textContent = mySub ? '✅ Đã gửi tín hiệu thành công lên hệ thống MC!' : '';
+
+  if (r.round === 1) {
+    zone.innerHTML = `<div class="grid grid-cols-2 gap-3">${(q.options || []).map((o, i) => `
+      <button class="team-send-r1 py-4 px-3 rounded-2xl border text-sm font-bold ${mySub && mySub.val === i ? 'bg-sky-500 text-slate-950 border-white' : 'bg-slate-950 hover:bg-slate-800 border-slate-700 text-white'}" data-opt="${i}">
+        ${['A','B','C','D'][i]}. ${fmtMath(o)}
+      </button>
+    `).join('')}</div>`;
+    zone.querySelectorAll('.team-send-r1').forEach(b => b.addEventListener('click', () => {
+      SFX.tick();
+      submitTeamPayload(appState.myTeamId, { val: Number(b.dataset.opt), timeMs: Date.now() % 10000 });
+    }));
+  } else if (r.round === 2) {
+    zone.innerHTML = `
+      <div class="grid grid-cols-2 gap-2.5">${['a','b','c','d'].map((l, i) => `
+        <button class="team-tf-btn py-3 rounded-xl border text-sm font-extrabold ${localTeamTF[i] ? 'bg-emerald-600/30 border-emerald-400 text-emerald-200' : 'bg-rose-600/30 border-rose-400 text-rose-200'}" data-i="${i}">Ý ${l}: ${localTeamTF[i] ? 'ĐÚNG' : 'SAI'}</button>
+      `).join('')}</div>
+      <button id="team-send-r2" class="w-full py-3.5 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-sm">📤 CHỐT 4 Ý ĐÚNG/SAI</button>
+    `;
+    zone.querySelectorAll('.team-tf-btn').forEach(b => b.addEventListener('click', () => { localTeamTF[Number(b.dataset.i)] = !localTeamTF[Number(b.dataset.i)]; SFX.tick(); renderTeamDevice(); }));
+    document.getElementById('team-send-r2').addEventListener('click', () => { SFX.bell(); submitTeamPayload(appState.myTeamId, { val: [...localTeamTF] }); });
+  } else if (r.round === 3) {
+    const isMine = r.buzzer && r.buzzer.teamId === appState.myTeamId;
+    const locked = r.buzzer && !isMine;
+    zone.innerHTML = `
+      <button id="team-giant-buzz" class="buzzer-giant w-full py-6 rounded-3xl font-extrabold text-lg ${isMine ? 'bg-emerald-400 text-slate-950' : locked ? 'bg-slate-800 text-slate-500' : 'bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950'}" ${locked ? 'disabled' : ''}>
+        ${isMine ? '🔔 ĐỘI BẠN ĐÃ GIÀNH QUYỀN!' : locked ? '🔒 ĐỘI KHÁC ĐÃ BẤM CHUÔNG' : '🔔 BẤM CHUÔNG GIÀNH QUYỀN!'}
+      </button>
+      <div class="flex gap-2">
+        <button id="team-toggle-star" class="px-3 py-2.5 rounded-xl border text-xs font-bold ${localTeamStar ? 'bg-amber-500/30 border-amber-400 text-amber-200' : 'bg-slate-950 border-slate-700 text-slate-400'}">⭐ Ngôi sao x2</button>
+        <input id="team-short-ans" type="text" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-sm font-mono-num text-white" placeholder="Nhập đáp án số..." />
+        <button id="team-send-short" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">Gửi</button>
+      </div>
+    `;
+    document.getElementById('team-giant-buzz').addEventListener('click', () => submitTeamBuzz(appState.myTeamId));
+    document.getElementById('team-toggle-star').addEventListener('click', () => { localTeamStar = !localTeamStar; SFX.tick(); renderTeamDevice(); });
+    document.getElementById('team-send-short').addEventListener('click', () => {
+      const val = document.getElementById('team-short-ans').value.trim();
+      if (!val) return;
+      SFX.tick();
+      submitTeamPayload(appState.myTeamId, { val, star: localTeamStar });
+    });
+  } else {
+    zone.innerHTML = `
+      <div class="flex gap-2">
+        <input id="team-r4-ans" type="text" class="flex-1 bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-3 text-base font-mono-num text-white" placeholder="Nhập kết quả cuối cùng..." />
+        <button id="team-send-r4" class="px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 font-extrabold text-sm">CHỐT</button>
+      </div>
+    `;
+    document.getElementById('team-send-r4').addEventListener('click', () => {
+      const val = document.getElementById('team-r4-ans').value.trim();
+      if (!val) return;
+      SFX.bell();
+      submitTeamPayload(appState.myTeamId, { val });
+    });
+  }
+}
+
+function renderAudienceView() {
+  const r = appState.room, q = getQ();
+  const qKey = `${r.round}-${r.qIdx}`;
+  document.getElementById('aud-q-text').innerHTML = q ? fmtMath(q.text) : 'Chờ MC phát câu hỏi...';
+  const wrap = document.getElementById('aud-vote-buttons');
+  const msg = document.getElementById('aud-vote-msg');
+
+  if (!r.qrOpen) {
+    wrap.innerHTML = `<div class="p-4 rounded-2xl bg-slate-950/70 border border-slate-800 text-xs text-slate-400">⏳ Cổng Cứu trợ Khán giả đang đóng. Chờ MC bật "QR Khán giả" trên sân khấu!</div>`;
+    msg.textContent = '';
+    return;
+  }
+
+  const labels = (q && q.options && q.options.length) ? q.options : ['Phương án A', 'Phương án B', 'Phương án C', 'Phương án D'];
+  const already = appState.audVotedKey === qKey;
+  wrap.innerHTML = labels.map((lb, i) => `
+    <button class="aud-vote-btn py-3.5 px-4 rounded-2xl border text-sm font-bold text-left flex items-center gap-3 ${already ? 'bg-slate-900 border-slate-800 text-slate-500' : 'bg-indigo-600/30 hover:bg-indigo-600/50 border-indigo-400/50 text-white'}" data-i="${i}" ${already ? 'disabled' : ''}>
+      <span class="w-7 h-7 rounded-lg bg-indigo-500 text-white flex items-center justify-center text-xs shrink-0">${['A','B','C','D'][i]}</span>
+      <span>${fmtMath(lb)}</span>
+    </button>
+  `).join('');
+  msg.textContent = already ? '✅ Cảm ơn bạn! Phiếu cứu trợ của bạn đã được cộng trực tiếp lên màn hình LED.' : 'Chọn 1 đáp án để tiếp sức cho đội đại diện!';
+
+  wrap.querySelectorAll('.aud-vote-btn').forEach(b => b.addEventListener('click', () => {
+    appState.audVotedKey = qKey;
+    SFX.correct();
+    submitAudienceVote(Number(b.dataset.i));
+    renderAudienceView();
+  }));
+}
+
+// =========================================================================
+// 5. MC ACTIONS & EVENTS
+// =========================================================================
+function switchRole(role) {
+  if (role === 'mc' && window.TBSAuth && !TBSAuth.canManageGames()) {
+    TBSAuth.openLoginModal({
+      tab: 'teacher',
+      title: 'Bảng điều khiển MC Host (Chỉ Giáo viên / Admin)',
+      onSuccess: () => switchRole('mc')
+    });
+    if (appState.role === 'mc') {
+      // Nếu chưa xác thực ở trạng thái ban đầu, chuyển tạm sang Màn LED an toàn
+      appState.role = 'led';
+      document.querySelectorAll('.role-tab').forEach(b => {
+        const active = b.dataset.role === 'led';
+        b.className = `role-tab px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0 ${active ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'}`;
+      });
+      document.querySelectorAll('.role-view').forEach(v => v.classList.add('hidden'));
+      document.getElementById('role-led').classList.remove('hidden');
+      renderAllRoles();
+    }
+    return;
+  }
+  appState.role = role;
+  document.querySelectorAll('.role-tab').forEach(b => {
+    const active = b.dataset.role === role;
+    b.className = `role-tab px-2.5 py-1.5 rounded-lg text-xs font-bold shrink-0 ${active ? 'bg-sky-600 text-white' : 'text-slate-300 hover:text-white'}`;
+  });
+  document.querySelectorAll('.role-view').forEach(v => v.classList.add('hidden'));
+  document.getElementById('role-' + role).classList.remove('hidden');
+  renderAllRoles();
+}
+
+function resetQuestionForRound(round) {
+  clearInterval(appState.timerInterval);
+  appState.room.timerRunning = false;
+  appState.room.timer = round === 1 ? 20 : round === 2 ? 35 : round === 3 ? 30 : 45;
+  appState.room.revealed = false;
+  appState.room.showSolution = false;
+  appState.room.submissions = {};
+  appState.room.buzzer = null;
+  appState.room.audVotes = [0, 0, 0, 0];
+}
+
+function bindEvents() {
+  document.querySelectorAll('.role-tab').forEach(b => b.addEventListener('click', () => switchRole(b.dataset.role)));
+  document.getElementById('team-identity-select').addEventListener('change', e => { appState.myTeamId = Number(e.target.value); renderTeamDevice(); });
+
+  document.getElementById('mc-apply-room').addEventListener('click', () => {
+    const val = document.getElementById('mc-room-input').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+    if (val) { appState.roomId = val; toast(`Đã chuyển sang phòng #${val}`, 'ok'); pushRoomState(); }
+  });
+
+  document.getElementById('mc-copy-links').addEventListener('click', () => {
+    const base = window.location.href.split('?')[0];
+    const txt = [
+      `Màn LED: ${base}?room=${appState.roomId}&role=led`,
+      `Đội 1: ${base}?room=${appState.roomId}&role=team&team=0`,
+      `Đội 2: ${base}?room=${appState.roomId}&role=team&team=1`,
+      `Đội 3: ${base}?room=${appState.roomId}&role=team&team=2`,
+      `Đội 4: ${base}?room=${appState.roomId}&role=team&team=3`,
+      `QR Khán giả: ${base}?room=${appState.roomId}&role=audience`
+    ].join('\n');
+    try { navigator.clipboard.writeText(txt); } catch (e) {}
+    toast('📋 Đã sao chép trọn bộ Link Màn LED, 4 Đội và QR Khán giả!', 'ok');
+  });
+
+  document.querySelectorAll('.mc-round-btn').forEach(b => b.addEventListener('click', () => {
+    appState.room.round = Number(b.dataset.round);
+    appState.room.qIdx = 0;
+    document.querySelectorAll('.mc-round-btn').forEach(x => { x.classList.remove('bg-sky-600', 'text-white'); x.classList.add('bg-slate-800', 'text-slate-300'); });
+    b.classList.add('bg-sky-600', 'text-white'); b.classList.remove('bg-slate-800', 'text-slate-300');
+    resetQuestionForRound(appState.room.round);
+    pushRoomState();
+  }));
+
+  document.getElementById('mc-btn-timer').addEventListener('click', () => {
+    if (appState.room.timerRunning) {
+      clearInterval(appState.timerInterval); appState.room.timerRunning = false; pushRoomState(); return;
+    }
+    appState.room.timerRunning = true; SFX.bell(); pushRoomState();
+    clearInterval(appState.timerInterval);
+    appState.timerInterval = setInterval(() => {
+      if (appState.room.timer > 0) {
+        appState.room.timer--;
+        if (appState.room.timer <= 5 && appState.room.timer > 0) SFX.tick();
+        pushRoomState();
+      } else {
+        clearInterval(appState.timerInterval); appState.room.timerRunning = false; SFX.wrong(); pushRoomState();
+      }
+    }, 1000);
+  });
+
+  document.getElementById('mc-btn-grade').addEventListener('click', () => {
+    const r = appState.room, q = getQ();
+    if (!q || r.revealed) return;
+    clearInterval(appState.timerInterval); r.timerRunning = false; r.revealed = true;
+    if (r.round === 1) {
+      r.teams.forEach(t => { if (r.submissions[t.id] && r.submissions[t.id].val === q.answer) t.score += 20; });
+    } else if (r.round === 2) {
+      const tbl = [0, 10, 25, 50, 100];
+      r.teams.forEach(t => {
+        const sub = r.submissions[t.id];
+        if (sub && Array.isArray(sub.val)) {
+          let c = 0; q.statements.forEach((st, i) => { if (sub.val[i] === st.isTrue) c++; });
+          t.score += tbl[c];
+        }
+      });
+    } else if (r.round === 3 && r.buzzer) {
+      const t = r.teams[r.buzzer.teamId], sub = r.submissions[t.id];
+      const ok = sub && (window.TBS ? TBS.isAnswerMatch(sub.val, q.answer) : String(sub.val).replace(',', '.') === String(q.answer).replace(',', '.'));
+      if (ok) t.score += sub.star ? 80 : 40;
+    } else if (r.round === 4) {
+      r.teams.forEach(t => {
+        const sub = r.submissions[t.id];
+        const ok = sub && (window.TBS ? TBS.isAnswerMatch(sub.val, q.answer) : String(sub.val).replace(',', '.') === String(q.answer).replace(',', '.'));
+        if (ok) t.score += 80;
+      });
+    }
+    SFX.correct();
+    if (typeof window.confetti === 'function') window.confetti({ particleCount: 65, spread: 65, origin: { y: 0.65 } });
+    if (window.TBSAuth) {
+      const topTeam = [...r.teams].sort((a, b) => b.score - a.score)[0];
+      TBSAuth.recordPlayResult({
+        gameName: 'Game Show Realtime 4 Thiết bị',
+        mode: `Phòng #${appState.roomId} · Vòng ${r.round}`,
+        score: topTeam ? topTeam.score : 0,
+        correct: 1,
+        total: 1,
+        details: r.teams.map(t => `${t.name}: ${t.score}đ`).join(' | ')
+      });
+    }
+    pushRoomState();
+  });
+
+  document.getElementById('mc-btn-prev').addEventListener('click', () => {
+    appState.room.qIdx = Math.max(0, appState.room.qIdx - 1);
+    resetQuestionForRound(appState.room.round); pushRoomState();
+  });
+  document.getElementById('mc-btn-next').addEventListener('click', () => {
+    const list = appState.bank[appState.room.round] || [];
+    appState.room.qIdx = Math.min(list.length - 1, appState.room.qIdx + 1);
+    resetQuestionForRound(appState.room.round); pushRoomState();
+  });
+  document.getElementById('mc-btn-solution').addEventListener('click', () => {
+    appState.room.showSolution = !appState.room.showSolution; SFX.tick(); pushRoomState();
+  });
+  document.getElementById('mc-btn-unlock-buzz').addEventListener('click', () => {
+    appState.room.buzzer = null; SFX.bell(); toast('🔔 Đã mở khóa chuông cho 4 đội!', 'ok'); pushRoomState();
+  });
+  document.getElementById('mc-btn-toggle-qr').addEventListener('click', () => {
+    appState.room.qrOpen = !appState.room.qrOpen; SFX.bell();
+    toast(appState.room.qrOpen ? '📱 Đã mở cổng QR Cứu trợ Khán giả!' : 'Đã đóng cổng QR Khán giả.', 'info');
+    pushRoomState();
+  });
+
+  // Simulate 4 teams submitting in Local Demo
+  document.getElementById('mc-sim-teams').addEventListener('click', () => {
+    const r = appState.room, q = getQ();
+    if (r.round === 1) r.teams.forEach(t => { r.submissions[t.id] = { val: Math.random() < 0.65 ? q.answer : Math.floor(Math.random() * 4) }; });
+    else if (r.round === 2) r.teams.forEach(t => { r.submissions[t.id] = { val: q.statements.map(st => Math.random() < 0.7 ? st.isTrue : !st.isTrue) }; });
+    else if (r.round === 3) { r.buzzer = { teamId: Math.floor(Math.random() * 4), timeMs: 315 }; r.submissions[r.buzzer.teamId] = { val: q.answer, star: true }; }
+    else r.teams.forEach(t => { r.submissions[t.id] = { val: Math.random() < 0.6 ? q.answer : '24' }; });
+    SFX.tick(); pushRoomState(); toast('🧪 Đã giả lập tín hiệu từ 4 thiết bị đội thi!', 'ok');
+  });
+
+  function applyLiveExamPackage(d, label, silent) {
+    if (!d) {
+      appState.bank = JSON.parse(JSON.stringify(DEFAULT_BANK));
+      appState.room.round = 1; appState.room.qIdx = 0;
+      resetQuestionForRound(1); pushRoomState();
+      if (!silent) toast('Đã khôi phục bộ câu hỏi mặc định.', 'info');
+      return true;
+    }
+    const bk = d.bank || d;
+    const hasAny = ['round1', 'round2', 'round3', 'round4'].some(k => Array.isArray(bk[k]) && bk[k].length > 0);
+    if (!hasAny) return false;
+
+    const next = JSON.parse(JSON.stringify(DEFAULT_BANK));
+    if (Array.isArray(bk.round1) && bk.round1.length) {
+      next[1] = bk.round1.map((q, i) => ({
+        idCode: q.idCode || `IMP-R1-${i + 1}`,
+        text: q.text || q.question || '',
+        options: Array.isArray(q.options) && q.options.length >= 4 ? q.options.slice(0, 4) : ['A', 'B', 'C', 'D'],
+        answer: typeof q.answer === 'number' ? q.answer : ({ A: 0, B: 1, C: 2, D: 3 }[String(q.answer || 'A').toUpperCase()] ?? 0),
+        solution: q.solution || (q.steps && q.steps.join(' ')) || ''
+      }));
+    }
+    if (Array.isArray(bk.round2) && bk.round2.length) {
+      next[2] = bk.round2.map((q, i) => ({
+        idCode: q.idCode || `IMP-R2-${i + 1}`,
+        text: q.text || q.question || '',
+        statements: (q.statements || []).map((st, j) => ({
+          lbl: st.lbl || st.label || ['a)', 'b)', 'c)', 'd)'][j],
+          text: st.text || '',
+          isTrue: !!st.isTrue
+        })),
+        solution: q.solution || (q.steps && q.steps.join(' ')) || ''
+      }));
+    }
+    if (Array.isArray(bk.round3) && bk.round3.length) {
+      next[3] = bk.round3.map((q, i) => ({
+        idCode: q.idCode || `IMP-R3-${i + 1}`,
+        text: q.text || q.question || '',
+        answer: String(q.answer == null ? '' : q.answer).trim(),
+        solution: q.solution || (q.steps && q.steps.join(' ')) || ''
+      }));
+    }
+    if (Array.isArray(bk.round4) && bk.round4.length) {
+      next[4] = bk.round4.map((q, i) => ({
+        idCode: q.idCode || `IMP-R4-${i + 1}`,
+        text: q.text || q.question || '',
+        options: q.options || q.qrChoices || ['A', 'B', 'C', 'D'],
+        answer: String(q.answer == null ? '' : q.answer).trim(),
+        solution: q.solution || (q.steps && q.steps.join(' ')) || ''
+      }));
+    }
+
+    appState.bank = next;
+    appState.room.round = 1; appState.room.qIdx = 0;
+    resetQuestionForRound(1); pushRoomState();
+    const loadedCount =
+      (Array.isArray(bk.round1) ? bk.round1.length : 0) +
+      (Array.isArray(bk.round2) ? bk.round2.length : 0) +
+      (Array.isArray(bk.round3) ? bk.round3.length : 0) +
+      (Array.isArray(bk.round4) ? bk.round4.length : 0);
+    if (!silent) toast(`✅ Đã nạp ${loadedCount} câu từ "${d.title || label}" (V1:${next[1].length} · V2:${next[2].length} · V3:${next[3].length} · V4:${next[4].length})!`, 'ok');
+    return true;
+  }
+  window.__applyLiveExam = applyLiveExamPackage;
+
+  // Import .tbs.json (full 4 rounds)
+  document.getElementById('mc-import-json').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        if (!applyLiveExamPackage(d, f.name, false)) {
+          toast('❌ File JSON chưa có dữ liệu round1..round4.', 'err');
+        }
+      } catch (err) { toast('❌ File JSON không hợp lệ.', 'err'); }
+    };
+    rd.readAsText(f);
+  });
+
+  // Cloud modal
+  document.getElementById('btn-open-cloud').addEventListener('click', () => document.getElementById('cloud-modal').classList.remove('hidden'));
+  document.getElementById('btn-close-cloud').addEventListener('click', () => document.getElementById('cloud-modal').classList.add('hidden'));
+  document.getElementById('btn-disconnect-fb').addEventListener('click', () => {
+    if (appState.fbRef) appState.fbRef.off();
+    appState.fbConnected = false;
+    document.getElementById('conn-dot').className = 'w-2.5 h-2.5 rounded-full bg-amber-400';
+    document.getElementById('conn-label').textContent = 'Chế độ Local';
+    document.getElementById('conn-label').className = 'hidden sm:inline text-amber-300';
+    document.getElementById('cloud-modal').classList.add('hidden');
+    toast('Đã chuyển về chế độ Local + BroadcastChannel.', 'info');
+  });
+  document.getElementById('btn-connect-fb').addEventListener('click', () => {
+    try {
+      const cfg = JSON.parse(document.getElementById('inp-firebase-config').value.trim());
+      connectFirebase(cfg);
+    } catch (e) { toast('❌ Vui lòng dán đúng định dạng JSON của firebaseConfig.', 'err'); }
+  });
+}
+
+if (window.TBS) {
+  TBS.initSubApp({
+    branch: 'secondary-live',
+    rootUrl: '../index.html',
+    hideHeaderWhenEmbedded: false,
+    onNavigate(nav) {
+      if (nav && ['mc', 'led', 'team', 'audience'].includes(nav.role)) {
+        switchRole(nav.role);
+      }
+    }
+  });
+}
+
+window.onload = () => {
+  if (window.lucide) window.lucide.createIcons();
+  bindEvents();
+  if (window.TBS && typeof window.__applyLiveExam === 'function') {
+    const active = TBS.getActiveExam();
+    if (active) window.__applyLiveExam(active, active.title || 'Tạo đề TBS', true);
+    TBS.onExamChange(ex => window.__applyLiveExam(ex, (ex && ex.title) || 'Tạo đề TBS', false));
+  }
+  // Read URL params (?room=TBS2026&role=team&team=0)
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('room')) {
+    appState.roomId = params.get('room').toUpperCase();
+    document.getElementById('mc-room-input').value = appState.roomId;
+  } else if (window.TBSAuth && TBSAuth.getAppSettings) {
+    const defRoom = TBSAuth.getAppSettings().defaultRoomCode;
+    if (defRoom) {
+      appState.roomId = defRoom.toUpperCase();
+      document.getElementById('mc-room-input').value = appState.roomId;
+    }
+  }
+  if (params.get('team')) {
+    appState.myTeamId = Math.max(0, Math.min(3, Number(params.get('team')) || 0));
+    document.getElementById('team-identity-select').value = String(appState.myTeamId);
+  }
+  const initRole = params.get('role');
+  if (['mc', 'led', 'team', 'audience'].includes(initRole)) {
+    switchRole(initRole);
+  } else if (window.TBSAuth && !TBSAuth.canManageGames()) {
+    // Mặc định mở Màn LED nếu chưa đăng nhập GV/Admin (không tự mở màn điều khiển MC)
+    switchRole('led');
+  } else {
+    renderAllRoles();
+  }
+
+  // Auto-load & auto-connect Firebase Realtime Database (cosodulieu-cf6ba)
+  try {
+    const saved = localStorage.getItem('tbs_fb_cfg');
+    const fbCfg = saved ? JSON.parse(saved) : (window.TBSAuth ? TBSAuth.getFirebaseConfig() : window.TBS_FIREBASE_CONFIG);
+    if (fbCfg && fbCfg.databaseURL) {
+      document.getElementById('inp-firebase-config').value = JSON.stringify(fbCfg, null, 2);
+      if (!window.TBSAuth || TBSAuth.getCloudConfig().firebaseEnabled !== false) {
+        connectFirebase(fbCfg);
+      }
+    }
+  } catch (e) {}
+};
+</script>
+</body>
+</html>
