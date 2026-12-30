@@ -31,6 +31,7 @@ import {
   pickQuestionsByMatrix,
   type MatrixRowSpec,
 } from '@core/authoring/bankMatrix';
+import { buildChapterLessonTree } from '@core/authoring/bankTaxonomyFilter';
 import { parseExTestDocument, plainTextToExTest } from '@core/authoring/exTestParser';
 import { analyzeFunctionForBbt, render3DGeometryFigure } from '@core/authoring/figuresEngine';
 import {
@@ -88,6 +89,7 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
   const [typeFilter, setTypeFilter] = useState<'ALL' | QuestionType>('ALL');
   const [levelFilter, setLevelFilter] = useState<'ALL' | CognitiveLevel>('ALL');
   const [chapterFilter, setChapterFilter] = useState<string>('ALL');
+  const [lessonFilter, setLessonFilter] = useState<string>('ALL');
   const [hasMediaOnly, setHasMediaOnly] = useState(false);
   const [search, setSearch] = useState('');
 
@@ -149,6 +151,7 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
   useEffect(() => {
     setLoading(true);
     setChapterFilter('ALL');
+    setLessonFilter('ALL');
     Promise.all([
       fetch(assetUrl(`data/bankq-k${grade}.json`))
         .then((r) => (r.ok ? r.json() : null))
@@ -185,23 +188,75 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
     return Array.from(map.values());
   }, [cdnQuestions, localQuestions]);
 
-  const gradeChapters = useMemo(() => {
-    const fromTax = taxonomy.find((t) => t.grade === grade)?.chapters.map((c) => c.name) ?? [];
-    const fromData = Array.from(new Set(combinedPool.map((q) => q.chapter).filter(Boolean)));
-    return Array.from(new Set([...fromData, ...fromTax]));
-  }, [taxonomy, grade, combinedPool]);
+  const currentGradeTax = useMemo(
+    () => taxonomy.find((t) => t.grade === grade),
+    [taxonomy, grade]
+  );
+
+  const taxonomyTree = useMemo(
+    () => buildChapterLessonTree(combinedPool, currentGradeTax),
+    [combinedPool, currentGradeTax]
+  );
+
+  const gradeChapters = useMemo(
+    () => taxonomyTree.chapters.map((c) => c.label),
+    [taxonomyTree]
+  );
+
+  const availableLessons = useMemo(() => {
+    if (chapterFilter !== 'ALL') {
+      return taxonomyTree.chapters.find((c) => c.key === chapterFilter)?.lessons ?? [];
+    }
+    return taxonomyTree.chapters.flatMap((c) => c.lessons);
+  }, [taxonomyTree, chapterFilter]);
+
+  const activeChapterObj = useMemo(
+    () => (chapterFilter !== 'ALL' ? taxonomyTree.chapters.find((c) => c.key === chapterFilter) ?? null : null),
+    [taxonomyTree, chapterFilter]
+  );
+
+  const activeLessonObj = useMemo(
+    () => (lessonFilter !== 'ALL' ? availableLessons.find((l) => l.key === lessonFilter) ?? null : null),
+    [availableLessons, lessonFilter]
+  );
+
+  const hasActiveFilters =
+    chapterFilter !== 'ALL' ||
+    lessonFilter !== 'ALL' ||
+    typeFilter !== 'ALL' ||
+    levelFilter !== 'ALL' ||
+    hasMediaOnly ||
+    search.trim().length > 0;
+
+  const resetAllFilters = () => {
+    setChapterFilter('ALL');
+    setLessonFilter('ALL');
+    setTypeFilter('ALL');
+    setLevelFilter('ALL');
+    setHasMediaOnly(false);
+    setSearch('');
+  };
 
   const filtered = useMemo(() => {
     const kw = search.trim().toLowerCase();
     return combinedPool.filter((q) => {
       if (typeFilter !== 'ALL' && q.type !== typeFilter) return false;
       if (levelFilter !== 'ALL' && q.level !== levelFilter) return false;
-      if (chapterFilter !== 'ALL' && !q.chapter.toLowerCase().includes(chapterFilter.toLowerCase())) return false;
+      const resolved = taxonomyTree.resolvedById.get(q.id);
+      if (chapterFilter !== 'ALL' && resolved?.chapterKey !== chapterFilter) return false;
+      if (lessonFilter !== 'ALL' && resolved?.lessonKey !== lessonFilter) return false;
       if (hasMediaOnly && !/\[(Hình|SVG|Video|YouTube):/i.test(`${q.stem} ${q.explain}`)) return false;
-      if (kw && !`${q.id} ${q.stem} ${q.chapter} ${q.topic}`.toLowerCase().includes(kw)) return false;
+      if (
+        kw &&
+        !`${q.id} ${q.stem} ${q.chapter} ${q.topic} ${resolved?.chapterLabel ?? ''} ${resolved?.lessonLabel ?? ''}`
+          .toLowerCase()
+          .includes(kw)
+      ) {
+        return false;
+      }
       return true;
     });
-  }, [combinedPool, typeFilter, levelFilter, chapterFilter, hasMediaOnly, search]);
+  }, [combinedPool, taxonomyTree, typeFilter, levelFilter, chapterFilter, lessonFilter, hasMediaOnly, search]);
 
   const dupGroups = useMemo(() => findDuplicateGroups(combinedPool), [combinedPool]);
 
@@ -605,87 +660,198 @@ export function BankPanel({ onSendToCompose, onCreateVideoFromQuestion }: BankPa
           </div>
         </div>
 
-        {/* Multi-criteria Filters */}
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6 text-xs">
-          <div
-            className="flex items-center gap-2 rounded-xl px-3 py-2"
-            style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
-          >
-            <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Tìm mã ID, nội dung..."
-              className="w-full bg-transparent outline-none"
-            />
+        {/* Structured 2-Row Scientific Filter Panel: Row 1 (Curriculum: Book → Chapter → Lesson) + Row 2 (CV 7991 Specs) */}
+        <div className="space-y-2 text-xs">
+          {/* Row 1: Search + Textbook + Canonical Chapter + Cascading Lesson */}
+          <div className="grid gap-2 md:grid-cols-12">
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                Tìm kiếm nhanh
+              </label>
+              <div
+                className="flex items-center gap-2 rounded-xl px-3 py-2"
+                style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
+              >
+                <Search className="h-3.5 w-3.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Tìm mã ID, nội dung, bài học..."
+                  className="w-full bg-transparent outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                Bộ sách SGK
+              </label>
+              <select
+                value={textbook}
+                onChange={(e) => setTextbook(e.target.value as TextbookSeries)}
+                className="w-full rounded-xl px-3 py-2 font-semibold outline-none"
+                style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
+              >
+                <option value="KNTT">KNTT (Kết nối tri thức)</option>
+                <option value="CTST">CTST (Chân trời sáng tạo)</option>
+                <option value="CD">Cánh Diều</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-4">
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--accent-primary)' }}>
+                Chọn Chương ({taxonomyTree.chapters.length} chương)
+              </label>
+              <select
+                value={chapterFilter}
+                onChange={(e) => {
+                  setChapterFilter(e.target.value);
+                  setLessonFilter('ALL');
+                }}
+                aria-label="Chọn Chương"
+                className="w-full rounded-xl px-3 py-2 font-semibold outline-none"
+                style={{
+                  background: chapterFilter !== 'ALL' ? 'var(--accent-soft)' : 'var(--bg-surface-2)',
+                  border: chapterFilter !== 'ALL' ? '1.5px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                }}
+              >
+                <option value="ALL">Tất cả chương ({taxonomyTree.chapters.length} chương · {combinedPool.length} câu)</option>
+                {taxonomyTree.chapters.map((ch) => (
+                  <option key={ch.key} value={ch.key}>
+                    {ch.label} ({ch.count} câu)
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="mb-1 block text-[10.5px] font-bold uppercase tracking-wide" style={{ color: '#059669' }}>
+                Chọn Bài học ({availableLessons.length} bài)
+              </label>
+              <select
+                value={lessonFilter}
+                onChange={(e) => setLessonFilter(e.target.value)}
+                aria-label="Chọn Bài học"
+                className="w-full rounded-xl px-3 py-2 font-semibold outline-none"
+                style={{
+                  background: lessonFilter !== 'ALL' ? 'rgba(16,185,129,0.14)' : 'var(--bg-surface-2)',
+                  border: lessonFilter !== 'ALL' ? '1.5px solid #10b981' : '1px solid var(--border-subtle)',
+                }}
+              >
+                <option value="ALL">
+                  {activeChapterObj
+                    ? `Tất cả bài của chương này (${availableLessons.length} bài)`
+                    : `Tất cả bài Khối ${grade} (${availableLessons.length} bài)`}
+                </option>
+                {availableLessons.map((ls) => (
+                  <option key={ls.key} value={ls.key}>
+                    {ls.label} ({ls.count} câu)
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <select
-            value={textbook}
-            onChange={(e) => setTextbook(e.target.value as TextbookSeries)}
-            className="rounded-xl px-3 py-2 outline-none"
-            style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
-          >
-            <option value="KNTT">Bộ sách: KNTT</option>
-            <option value="CTST">Bộ sách: CTST</option>
-            <option value="CD">Bộ sách: Cánh Diều</option>
-          </select>
+          {/* Row 2: Question Format + Cognitive Level + Media Only + Clear Filters */}
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-12">
+            <div className="lg:col-span-4">
+              <select
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value as 'ALL' | QuestionType)}
+                aria-label="Lọc theo dạng câu hỏi"
+                className="w-full rounded-xl px-3 py-2 outline-none"
+                style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
+              >
+                <option value="ALL">Mọi dạng câu hỏi (MC / TF / SA / ES)</option>
+                <option value="MC">Phần I · Trắc nghiệm 4 lựa chọn (MC)</option>
+                <option value="TF">Phần II · Trắc nghiệm Đúng/Sai (TF)</option>
+                <option value="SA">Phần III · Trả lời ngắn (SA)</option>
+                <option value="ES">Phần IV · Tự luận (ES)</option>
+              </select>
+            </div>
 
-          <select
-            value={chapterFilter}
-            onChange={(e) => setChapterFilter(e.target.value)}
-            className="rounded-xl px-3 py-2 outline-none"
-            style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
-          >
-            <option value="ALL">Tất cả chương ({gradeChapters.length})</option>
-            {gradeChapters.map((ch) => (
-              <option key={ch} value={ch}>
-                {ch}
-              </option>
-            ))}
-          </select>
+            <div className="lg:col-span-3">
+              <select
+                value={levelFilter}
+                onChange={(e) => setLevelFilter(e.target.value as 'ALL' | CognitiveLevel)}
+                aria-label="Lọc theo mức độ nhận thức"
+                className="w-full rounded-xl px-3 py-2 outline-none"
+                style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
+              >
+                <option value="ALL">Mọi mức độ nhận thức</option>
+                <option value="NB">Nhận biết (NB)</option>
+                <option value="TH">Thông hiểu (TH)</option>
+                <option value="VD">Vận dụng (VD)</option>
+                <option value="VDC">Vận dụng cao (VDC)</option>
+              </select>
+            </div>
 
-          <select
-            value={typeFilter}
-            onChange={(e) => setTypeFilter(e.target.value as 'ALL' | QuestionType)}
-            className="rounded-xl px-3 py-2 outline-none"
-            style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
-          >
-            <option value="ALL">Mọi dạng (MC/TF/SA/ES)</option>
-            <option value="MC">Phần I · Trắc nghiệm (MC)</option>
-            <option value="TF">Phần II · Đúng/Sai (TF)</option>
-            <option value="SA">Phần III · Trả lời ngắn (SA)</option>
-            <option value="ES">Phần IV · Tự luận (ES)</option>
-          </select>
+            <label
+              className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-semibold lg:col-span-3"
+              style={{
+                background: hasMediaOnly ? 'var(--accent-soft)' : 'var(--bg-surface-2)',
+                color: hasMediaOnly ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={hasMediaOnly}
+                onChange={(e) => setHasMediaOnly(e.target.checked)}
+              />
+              <span>Chỉ câu có hình / video</span>
+            </label>
 
-          <select
-            value={levelFilter}
-            onChange={(e) => setLevelFilter(e.target.value as 'ALL' | CognitiveLevel)}
-            className="rounded-xl px-3 py-2 outline-none"
-            style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
-          >
-            <option value="ALL">Mọi mức độ</option>
-            <option value="NB">Nhận biết (NB)</option>
-            <option value="TH">Thông hiểu (TH)</option>
-            <option value="VD">Vận dụng (VD)</option>
-            <option value="VDC">Vận dụng cao (VDC)</option>
-          </select>
+            <button
+              type="button"
+              disabled={!hasActiveFilters}
+              onClick={resetAllFilters}
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-bold transition disabled:opacity-40 lg:col-span-2"
+              style={{ background: 'var(--bg-surface-2)', border: '1px solid var(--border-subtle)' }}
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Xóa bộ lọc
+            </button>
+          </div>
 
-          <label
-            className="flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3 py-2 font-semibold"
-            style={{
-              background: hasMediaOnly ? 'var(--accent-soft)' : 'var(--bg-surface-2)',
-              color: hasMediaOnly ? 'var(--accent-primary)' : 'var(--text-secondary)',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={hasMediaOnly}
-              onChange={(e) => setHasMediaOnly(e.target.checked)}
-            />
-            <span>Chỉ câu có hình</span>
-          </label>
+          {/* Active Breadcrumb Chips */}
+          {(activeChapterObj || activeLessonObj) && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
+              <span className="font-bold" style={{ color: 'var(--text-muted)' }}>Phân cấp đang lọc:</span>
+              <span className="rounded-full px-2.5 py-0.5 font-bold" style={{ background: 'var(--bg-surface-2)' }}>
+                Khối {grade} ({textbook})
+              </span>
+              {activeChapterObj && (
+                <>
+                  <span style={{ color: 'var(--text-muted)' }}>›</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChapterFilter('ALL');
+                      setLessonFilter('ALL');
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-bold"
+                    style={{ background: 'var(--accent-soft)', color: 'var(--accent-primary)' }}
+                    title="Bỏ lọc chương"
+                  >
+                    {activeChapterObj.label} <X className="h-3 w-3" />
+                  </button>
+                </>
+              )}
+              {activeLessonObj && (
+                <>
+                  <span style={{ color: 'var(--text-muted)' }}>›</span>
+                  <button
+                    type="button"
+                    onClick={() => setLessonFilter('ALL')}
+                    className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-bold text-emerald-700 dark:text-emerald-300"
+                    title="Bỏ lọc bài học"
+                  >
+                    {activeLessonObj.label} <X className="h-3 w-3" />
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Status & Basket Strip */}

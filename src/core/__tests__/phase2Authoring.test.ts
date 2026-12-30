@@ -1,4 +1,8 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { buildChapterLessonTree } from '@core/authoring/bankTaxonomyFilter';
+import type { TaxonomyGrade, UnifiedQuestion } from '@core/schemas';
 import {
   expandVietnameseMathMacros,
   parseExTestDocument,
@@ -202,5 +206,27 @@ describe('Phase 2 — Authoring, Parser, Linter, CAS, Mixer, Figures & 13 AI Ski
     const tokens = tokenizeMathText('Câu hỏi [Hình: data:image/png;base64,AAAA] và [SVG: <svg><rect/></svg>]');
     expect(tokens.some((t) => t.kind === 'image' && t.ref.startsWith('data:image/'))).toBe(true);
     expect(tokens.some((t) => t.kind === 'svg' && t.markup.includes('<rect/>'))).toBe(true);
+  });
+
+  it('normalizes K11 BankQ chapters into exact 9 canonical KNTT chapters with distinct cascading lessons', () => {
+    const root = path.resolve(__dirname, '..', '..', '..');
+    const taxRaw = JSON.parse(fs.readFileSync(path.join(root, 'public/data/taxonomy-k1-12.json'), 'utf8')) as {
+      grades: TaxonomyGrade[];
+    };
+    const k11Tax = taxRaw.grades.find((g) => g.grade === 11)!;
+    const k11Data = JSON.parse(fs.readFileSync(path.join(root, 'public/data/bankq-k11.json'), 'utf8')) as {
+      questions: UnifiedQuestion[];
+    };
+
+    const tree = buildChapterLessonTree(k11Data.questions, k11Tax);
+    expect(tree.chapters).toHaveLength(9);
+    const totalCounted = tree.chapters.reduce((sum, ch) => sum + ch.count, 0);
+    expect(totalCounted).toBe(k11Data.questions.length);
+
+    const ch1 = tree.chapters.find((c) => c.key === 'T11C01')!;
+    expect(ch1.label).toContain('Chương 1:');
+    expect(ch1.count).toBeGreaterThanOrEqual(35);
+    expect(ch1.lessons.length).toBeGreaterThanOrEqual(4);
+    expect(ch1.lessons[0]?.label).toContain('Bài 1:');
   });
 });
