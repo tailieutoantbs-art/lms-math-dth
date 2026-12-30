@@ -20,11 +20,12 @@ import {
   type UnifiedRpgProfile,
 } from '@core/game/rpgEngine';
 import { mountBattle3DStage, type Battle3DStageHandle } from '@core/game/threeStage';
-import { MULTIVERSE_3D_WORLDS, type WorldThemeSpec } from '@core/game/worldCatalog';
+import { BONUS_3D_ARENAS, MULTIVERSE_3D_WORLDS, type Bonus3DArenaSpec, type WorldThemeSpec } from '@core/game/worldCatalog';
 import type { UnifiedQuestion } from '@core/schemas';
 import { recordQuotaEvent } from '@core/storage/quotaTelemetry';
 import { MathText } from '@ui/MathText';
 import { Tilt3D } from '@ui/Tilt3D';
+import { Embedded3DGameFrame } from './Embedded3DGameFrame';
 
 interface Multiverse3DPanelProps {
   profile: UnifiedRpgProfile;
@@ -33,6 +34,7 @@ interface Multiverse3DPanelProps {
 
 export function Multiverse3DPanel({ profile, onUpdateProfile }: Multiverse3DPanelProps) {
   const [selectedWorldId, setSelectedWorldId] = useState<string>('k12-sovereign');
+  const [launchedEngine, setLaunchedEngine] = useState<{ title: string; subtitle: string; path: string } | null>(null);
   const [difficulty, setDifficulty] = useState<DifficultyMode>('medium');
   const [playMode, setPlayMode] = useState<'solo' | 'raid4'>('solo');
   const [questions, setQuestions] = useState<UnifiedQuestion[]>([]);
@@ -216,6 +218,19 @@ export function Multiverse3DPanel({ profile, onUpdateProfile }: Multiverse3DPane
     else handleWrongAnswer(`Đáp án chuẩn là ${activeQuestion.answer}.`);
   };
 
+  if (launchedEngine) {
+    return (
+      <Embedded3DGameFrame
+        enginePath={launchedEngine.path}
+        title={launchedEngine.title}
+        subtitle={launchedEngine.subtitle}
+        freeUnlockAll3D={profile.freeUnlockAll3D}
+        onClose={() => setLaunchedEngine(null)}
+        closeLabel="Quay lại 8 Vũ trụ 3D"
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       {/* World Selector Strip (All 8 Multiverse 3D Worlds K5–K12) */}
@@ -352,13 +367,29 @@ export function Multiverse3DPanel({ profile, onUpdateProfile }: Multiverse3DPane
 
             <button
               type="button"
-              disabled={loadingQs || questions.length === 0}
-              onClick={startBattle}
-              className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold text-white transition hover:opacity-95 disabled:opacity-40"
+              onClick={() =>
+                setLaunchedEngine({
+                  title: `Khối ${world.grade} · ${world.name}`,
+                  subtitle: `${world.genre} · ${world.mechanicLabel}`,
+                  path: world.engineHtmlPath,
+                })
+              }
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold text-white shadow-md transition hover:opacity-95"
               style={{ background: world.accentCss }}
             >
               <Play className="h-4 w-4" />
-              {loadingQs ? 'Đang nạp đề BankQ...' : `Xuất kích ${world.name}!`}
+              Vào {world.name} (Bản 3D Đầy Đủ)
+            </button>
+
+            <button
+              type="button"
+              disabled={loadingQs || questions.length === 0}
+              onClick={startBattle}
+              className="flex w-full items-center justify-center gap-2 rounded-xl py-2 text-xs font-bold transition hover:opacity-90 disabled:opacity-40"
+              style={{ background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', color: 'var(--text-primary)' }}
+            >
+              <Zap className="h-3.5 w-3.5 text-amber-500" />
+              {loadingQs ? 'Đang nạp đề BankQ...' : `Chơi Nhanh (Chế độ Offline nhẹ · ${questions.length} câu)`}
             </button>
           </div>
         </div>
@@ -504,6 +535,38 @@ export function Multiverse3DPanel({ profile, onUpdateProfile }: Multiverse3DPane
               )}
             </div>
           ) : null}
+        </div>
+      )}
+      {/* 2 Siêu phẩm 3D Bổ sung từ bản gốc VUI_HOC_TOAN_TBS (Odyssey 3D & Đường Đua Cyber 3D) */}
+      {!inBattle && (
+        <div className="grid gap-3 md:grid-cols-2">
+          {BONUS_3D_ARENAS.map((arena: Bonus3DArenaSpec) => (
+            <Tilt3D key={arena.id} c1={arena.accentCss} c2={arena.accentCss} max={4} className="p-0">
+              <div className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <span className="tbs-chip">{arena.badge}</span>
+                  <div className="text-sm font-extrabold">{arena.name}</div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {arena.subtitle}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLaunchedEngine({
+                      title: arena.name,
+                      subtitle: arena.subtitle,
+                      path: arena.engineHtmlPath,
+                    })
+                  }
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow transition hover:opacity-95"
+                  style={{ background: arena.accentCss }}
+                >
+                  <Play className="h-3.5 w-3.5" /> Mở Game 3D
+                </button>
+              </div>
+            </Tilt3D>
+          ))}
         </div>
       )}
     </div>

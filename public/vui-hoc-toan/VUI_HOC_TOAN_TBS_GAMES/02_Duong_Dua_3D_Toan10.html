@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TBS 3D MATH RACER — Đường Đua Không Gian Toán 10 (GDPT 2018)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <link rel="stylesheet" href="../shared/tbs-theme.css" />
+  <script src="../shared/tbs-firebase-config.js"></script>
+  <script src="../shared/tbs-shell.js"></script>
+  <script src="../shared/tbs-auth.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700&display=swap');
+    body {
+      margin: 0;
+      font-family: 'Inter', system-ui, sans-serif;
+      background: #050816;
+      color: #f8fafc;
+      overflow: hidden;
+      user-select: none;
+    }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+    #scene-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+    .hud-glass {
+      background: rgba(7, 14, 30, 0.78);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .gate-btn {
+      transition: transform 0.1s ease, border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .gate-btn:active { transform: scale(0.96); }
+    .lane-active {
+      border-color: #2dd4bf !important;
+      background: rgba(13, 148, 136, 0.35) !important;
+      box-shadow: 0 0 18px rgba(45, 212, 191, 0.4);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- FULLSCREEN 3D WEBGL CANVAS -->
+  <div id="scene-container"></div>
+
+  <!-- TOP HUD BAR -->
+  <header class="fixed top-0 left-0 right-0 z-30 p-2 sm:p-3 flex flex-nowrap items-center justify-between gap-2 pointer-events-none">
+    <div class="hud-glass rounded-2xl px-2.5 sm:px-3 py-1.5 sm:py-2 flex items-center gap-2 pointer-events-auto shrink-0">
+      <div class="tbs-logo-mark w-8 h-8 rounded-lg flex items-center justify-center font-extrabold text-white text-xs shrink-0">TBS</div>
+      <div class="hidden md:block">
+        <div class="text-xs sm:text-sm font-extrabold tracking-tight text-white leading-tight whitespace-nowrap">TBS 3D MATH RACER · LỚP 10</div>
+        <div id="hud-mode-label" class="text-[10px] text-cyan-300 font-semibold">GDPT 2018 · Chế độ Cá nhân</div>
+      </div>
+    </div>
+
+    <!-- Center Live Stats -->
+    <div class="hud-glass rounded-2xl px-3 py-1.5 sm:py-2 flex items-center gap-2.5 sm:gap-4 font-mono-num text-xs sm:text-sm pointer-events-auto shrink-0">
+      <div class="text-amber-300 font-bold" title="Điểm số">⭐ <span id="hud-score">0</span></div>
+      <div class="text-teal-300 font-bold" title="Chuỗi Combo">🔥 x<span id="hud-combo">0</span></div>
+      <div class="text-rose-400 font-bold" title="Giáp năng lượng">🛡️ <span id="hud-shields">3</span></div>
+      <div class="text-sky-300 font-bold hidden sm:block" title="Tiến độ chặng">🏁 <span id="hud-progress">1/12</span></div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+      <button id="btn-slowmo" class="hud-glass px-2.5 py-2 rounded-xl text-xs font-bold text-amber-300 hover:bg-slate-800/80 flex items-center gap-1 whitespace-nowrap" title="Làm chậm thời gian để suy nghĩ (Phím P)">
+        <i data-lucide="pause" class="w-3.5 h-3.5" id="icon-slowmo"></i>
+        <span class="hidden sm:inline" id="txt-slowmo">Phanh tư duy</span>
+      </button>
+      <button id="btn-rush" class="hud-glass px-2.5 py-2 rounded-xl text-xs font-bold text-teal-300 hover:bg-teal-900/50 flex items-center gap-1 whitespace-nowrap" title="Lao nhanh vào cổng đang chọn (Phím Space)">
+        <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Đạp ga!</span>
+      </button>
+      <button id="btn-sound" class="hud-glass p-2 rounded-xl text-cyan-300 hover:bg-slate-800/80" title="Bật / Tắt âm thanh">
+        <i data-lucide="volume-2" class="w-4 h-4" id="icon-sound"></i>
+      </button>
+      <button id="btn-menu" class="hud-glass p-2 rounded-xl text-slate-200 hover:bg-slate-800/80" title="Cài đặt / Chọn chuyên đề Lớp 10">
+        <i data-lucide="settings" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- FLOATING QUESTION BANNER (TOP CENTER) -->
+  <div id="question-hud" class="fixed top-[72px] sm:top-[82px] left-1/2 -translate-x-1/2 z-20 w-[94%] max-w-3xl pointer-events-none hidden">
+    <div class="hud-glass rounded-2xl p-3 sm:p-4 shadow-2xl pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-2">
+          <span id="q-topic-badge" class="px-2 py-0.5 rounded-md text-[10px] sm:text-xs font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30">Hàm số bậc hai</span>
+          <span id="q-code-badge" class="font-mono-num text-[10px] sm:text-xs text-slate-400">10D2H1-01</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-hint" class="px-2 py-0.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-300 text-[11px] font-bold">💡 Gợi ý</button>
+          <span id="q-team-turn" class="hidden px-2 py-0.5 rounded-lg bg-purple-500/25 border border-purple-400/40 text-purple-200 text-[11px] font-bold">Lượt: Đội 1</span>
+        </div>
+      </div>
+      <div id="q-text" class="text-sm sm:text-base font-bold text-white leading-snug"></div>
+      <div id="q-hint-bar" class="hidden mt-2 p-2 rounded-lg bg-amber-950/70 border border-amber-500/40 text-xs text-amber-200"></div>
+    </div>
+  </div>
+
+  <!-- FEEDBACK / ERROR TRAP TOAST (CENTER) -->
+  <div id="center-feedback" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-none hidden max-w-md w-[90%]">
+    <div id="center-feedback-box" class="rounded-2xl p-4 text-center shadow-2xl border backdrop-blur-md"></div>
+  </div>
+
+  <!-- BOTTOM 4-LANE STEERING / ANSWER CONTROLS -->
+  <footer id="controls-hud" class="fixed bottom-0 left-0 right-0 z-20 p-2.5 sm:p-4 pointer-events-none hidden">
+    <div class="max-w-4xl mx-auto pointer-events-auto">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button class="gate-btn hud-glass rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5" data-lane="0">
+          <span class="w-7 h-7 rounded-lg bg-sky-500 text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">A</span>
+          <span id="opt-0" class="text-xs sm:text-sm font-semibold text-white leading-tight"></span>
+        </button>
+        <button class="gate-btn hud-glass rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5" data-lane="1">
+          <span class="w-7 h-7 rounded-lg bg-teal-400 text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">B</span>
+          <span id="opt-1" class="text-xs sm:text-sm font-semibold text-white leading-tight"></span>
+        </button>
+        <button class="gate-btn hud-glass rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5" data-lane="2">
+          <span class="w-7 h-7 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">C</span>
+          <span id="opt-2" class="text-xs sm:text-sm font-semibold text-white leading-tight"></span>
+        </button>
+        <button class="gate-btn hud-glass rounded-xl p-2.5 sm:p-3 text-left flex items-center gap-2.5" data-lane="3">
+          <span class="w-7 h-7 rounded-lg bg-rose-400 text-slate-950 font-extrabold text-xs flex items-center justify-center shrink-0">D</span>
+          <span id="opt-3" class="text-xs sm:text-sm font-semibold text-white leading-tight"></span>
+        </button>
+      </div>
+      <div class="text-center text-[10px] sm:text-[11px] text-slate-400 mt-1.5">
+        Điều khiển: Bấm trực tiếp <strong>Cổng A/B/C/D</strong> hoặc phím <strong>← / →</strong> · <strong>1–4</strong> chọn làn · <strong>Space</strong> đạp ga Nitro · <strong>P</strong> Phanh tư duy
+      </div>
+    </div>
+  </footer>
+
+  <!-- START / SETTINGS / GAME OVER OVERLAY -->
+  <div id="overlay-screen" class="fixed inset-0 z-30 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="hud-glass rounded-3xl max-w-xl w-full p-6 sm:p-7 space-y-5 shadow-2xl border-cyan-400/40">
+      <div class="text-center space-y-1.5">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 text-xs font-bold">
+          🚀 THREE.JS 3D WEBGL · TOÁN LỚP 10 (GDPT 2018)
+        </div>
+        <h1 id="ov-title" class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">ĐƯỜNG ĐUA CYBER TOÁN 10</h1>
+        <p id="ov-sub" class="text-xs sm:text-sm text-slate-300">Lái phi thuyền 3D xuyên qua cổng đáp án đúng để kích hoạt Nitro, né bẫy lỗi sai và chinh phục trọn bộ kiến thức Toán 10!</p>
+      </div>
+
+      <!-- Result Summary (shown on Game Over / Victory) -->
+      <div id="ov-result-box" class="hidden grid grid-cols-3 gap-2 text-center bg-slate-900/90 p-3.5 rounded-2xl border border-slate-700">
+        <div>
+          <div class="text-[11px] text-slate-400">Tổng điểm</div>
+          <div id="res-score" class="font-mono-num text-xl font-extrabold text-amber-300">0</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">Chính xác</div>
+          <div id="res-acc" class="font-mono-num text-xl font-extrabold text-teal-300">0%</div>
+        </div>
+        <div>
+          <div class="text-[11px] text-slate-400">Combo cao nhất</div>
+          <div id="res-max-combo" class="font-mono-num text-xl font-extrabold text-sky-300">0</div>
+        </div>
+      </div>
+
+      <!-- Team Scoreboard (shown in Team Mode end) -->
+      <div id="ov-team-scores" class="hidden grid grid-cols-2 sm:grid-cols-4 gap-2 text-center"></div>
+
+      <!-- Topic & Mode Selectors -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="space-y-1">
+          <label class="text-[11px] font-bold text-slate-400 uppercase">Chuyên đề Toán 10</label>
+          <select id="sel-topic" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white">
+            <option value="all">Tổng hợp Toán 10 (12 câu chuẩn)</option>
+            <option value="dai">Đại số (Tập hợp, Parabol, BPT)</option>
+            <option value="hinh">Hình học &amp; Tọa độ Oxy</option>
+            <option value="xstk">Tổ hợp, Newton &amp; Xác suất</option>
+          </select>
+        </div>
+        <div class="space-y-1">
+          <label class="text-[11px] font-bold text-slate-400 uppercase">Chế độ chơi</label>
+          <select id="sel-mode" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs font-semibold text-white">
+            <option value="solo">🎮 Chơi Cá nhân (3 Giáp · Nitro)</option>
+            <option value="team">🏟️ Đấu 4 Đội Game Show (Luân phiên)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <label class="cursor-pointer px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-sky-300 inline-flex items-center gap-1.5">
+          <i data-lucide="upload" class="w-3.5 h-3.5"></i> Nạp .tbs.json Lớp 10
+          <input type="file" id="inp-import-json" accept=".json,.tbs.json" class="hidden" />
+        </label>
+        <button id="btn-start-game" class="flex-1 sm:flex-none px-6 py-2.5 rounded-xl bg-gradient-to-r from-sky-500 to-teal-400 hover:from-sky-400 hover:to-teal-300 text-slate-950 font-extrabold text-sm shadow-lg shadow-cyan-500/25 transition">
+          🚀 BẮT ĐẦU ĐƯỜNG ĐUA 3D
+        </button>
+      </div>
+    </div>
+  </div>
+
+<script>
+// =========================================================================
+// 1. WEB AUDIO API SYNTHESIZER
+// =========================================================================
+const SFX = (() => {
+  let ctx = null, on = true;
+  function init() {
+    if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) ctx = new AC(); }
+    if (ctx && ctx.state === 'suspended') ctx.resume();
+  }
+  function beep(f, d, type = 'sine', vol = 0.14, delay = 0) {
+    if (!on) return; init(); if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, t);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+    o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + d);
+  }
+  return {
+    toggle() { on = !on; return on; },
+    steer() { beep(420, 0.06, 'triangle', 0.08); },
+    boost() { beep(320, 0.12, 'sawtooth', 0.08); beep(580, 0.18, 'triangle', 0.12, 0.06); },
+    correct() { beep(523, 0.1, 'triangle', 0.16); beep(659, 0.12, 'triangle', 0.16, 0.08); beep(880, 0.22, 'triangle', 0.18, 0.16); },
+    crash() { beep(150, 0.24, 'sawtooth', 0.16); beep(95, 0.3, 'square', 0.12, 0.1); },
+    win() { [523, 659, 784, 1046].forEach((f, i) => beep(f, 0.26, 'triangle', 0.16, i * 0.1)); }
+  };
+})();
+
+// =========================================================================
+// 2. MATH FORMATTER (CLEAN UNICODE / HTML FOR ZERO-LAG 3D HUD)
+// =========================================================================
+function fmtMath(str) {
+  const raw = String(str || '');
+  if (window.TBS && typeof TBS.renderRichMath === 'function' && (raw.includes('$') || /\[Hình:/i.test(raw))) {
+    return TBS.renderRichMath(raw, { compact: true });
+  }
+  return raw
+    .replace(/\\frac\{([^}]+)\}\{([^}]+)\}/g, '($1)/($2)')
+    .replace(/\\sqrt\{([^}]+)\}/g, '√$1')
+    .replace(/\\vec\{([^}]+)\}/g, '$1⃗')
+    .replace(/\\widehat\{([^}]+)\}/g, '∠$1')
+    .replace(/\\cap/g, '∩').replace(/\\cup/g, '∪')
+    .replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\ne/g, '≠')
+    .replace(/\\cdot/g, '·').replace(/\\circ/g, '°').replace(/\\Delta/g, 'Δ')
+    .replace(/\\Rightarrow/g, '⇒').replace(/\^2/g, '²').replace(/\^3/g, '³').replace(/\^4/g, '⁴')
+    .replace(/_\{([^}]+)\}/g, '<sub>$1</sub>').replace(/_([0-9a-zA-Z]+)/g, '<sub>$1</sub>');
+}
+
+// =========================================================================
+// 3. VERIFIED GRADE 10 GDPT 2018 QUESTION BANK (12 QUESTIONS)
+// =========================================================================
+const DEFAULT_BANK_10 = [
+  { idCode: '10D1N1-01', cat: 'dai', topic: 'Tập hợp', text: 'Cho A = [-2; 5) và B = (1; 7]. Tập hợp A \\cap B là:', options: ['[-2; 7]', '(1; 5)', '[1; 5]', '(-2; 1)'], answer: 1, hint: 'Giao hai khoảng lấy phần chung: từ lớn hơn trong hai đầu trái (1) đến nhỏ hơn trong hai đầu phải (5).', trap: 'Cẩn thận ngoặc tròn tại 1 và 5 vì 1 ∉ B và 5 ∉ A.' },
+  { idCode: '10D2H1-01', cat: 'dai', topic: 'Hàm số bậc hai', text: 'Tọa độ đỉnh I của parabol (P): y = x^2 - 6x + 5 là:', options: ['I(3; -4)', 'I(-3; 32)', 'I(3; 4)', 'I(6; 5)'], answer: 0, hint: 'Hoành độ đỉnh x_I = -b/(2a) = 6/2 = 3, thay vào tìm y_I.', trap: 'Quên dấu trừ ở -b/(2a) dễ chọn nhầm x_I = -3.' },
+  { idCode: '10D2H2-02', cat: 'dai', topic: 'Bất phương trình bậc hai', text: 'Tập nghiệm của bất phương trình x^2 - 5x + 4 \\le 0 là:', options: ['(1; 4)', '(-∞; 1] \\cup [4; +∞)', '[1; 4]', '[ -4; -1 ]'], answer: 2, hint: 'Tam thức có 2 nghiệm x = 1, x = 4 và a = 1 > 0 nên "trong trái, ngoài cùng".', trap: 'Dấu ≤ nên lấy cả hai đầu mút [1; 4].' },
+  { idCode: '10D2V1-01', cat: 'dai', topic: 'Mô hình hóa Parabol', text: 'Quả bóng bay theo quỹ đạo h(t) = -5t^2 + 20t (m). Độ cao lớn nhất đạt được là:', options: ['15 m', '20 m', '25 m', '40 m'], answer: 1, hint: 'Đỉnh parabol tại t = -20/(2·(-5)) = 2 giây. Thay t = 2 vào h(t).', trap: 'Nhiều bạn dừng lại ở t = 2 mà quên thay vào h(2) = -20 + 40 = 20 m.' },
+  { idCode: '10H1H1-01', cat: 'hinh', topic: 'Hệ thức lượng tam giác', text: 'Tam giác ABC có AB = 5, AC = 8 và \\widehat{A} = 60\\circ. Độ dài cạnh BC bằng:', options: ['7', '9', '\\sqrt{89}', '6'], answer: 0, hint: 'Định lý Côsin: BC^2 = 5^2 + 8^2 - 2·5·8·cos60°.', trap: 'cos60° = 1/2 nên BC^2 = 25 + 64 - 40 = 49 ⇒ BC = 7.' },
+  { idCode: '10H2N1-01', cat: 'hinh', topic: 'Tích vô hướng Vectơ', text: 'Trong Oxy, cho \\vec{a} = (3; -2) và \\vec{b} = (4; 6). Tích vô hướng \\vec{a}\\cdot\\vec{b} bằng:', options: ['24', '-24', '0', '12'], answer: 2, hint: 'Áp dụng công thức x_1·x_2 + y_1·y_2 = 3·4 + (-2)·6.', trap: 'Tích vô hướng bằng 0 chứng tỏ hai vectơ vuông góc với nhau!' },
+  { idCode: '10H3H1-01', cat: 'hinh', topic: 'Đường thẳng Oxy', text: 'Khoảng cách từ M(1; 2) đến đường thẳng \\Delta: 3x + 4y - 1 = 0 bằng:', options: ['10', '2', '5', '1'], answer: 1, hint: 'd = |3(1) + 4(2) - 1| / \\sqrt{3^2 + 4^2} = 10 / 5.', trap: 'Lỗi hay gặp nhất là quên chia cho \\sqrt{a^2 + b^2} = 5.' },
+  { idCode: '10H3N2-01', cat: 'hinh', topic: 'Đường tròn Oxy', text: 'Đường tròn (C): (x - 2)^2 + (y + 3)^2 = 16 có tâm I và bán kính R là:', options: ['I(-2; 3), R = 4', 'I(2; -3), R = 16', 'I(2; -3), R = 4', 'I(-2; 3), R = 16'], answer: 2, hint: 'Dạng chuẩn (x - a)^2 + (y - b)^2 = R^2 ⇒ a = 2, b = -3, R = \\sqrt{16}.', trap: 'Nhớ lấy căn bậc hai của 16 để tìm bán kính R = 4!' },
+  { idCode: '10H1V2-01', cat: 'hinh', topic: 'Công thức Heron', text: 'Tam giác ABC có 3 cạnh 5, 6, 7 (nửa chu vi p = 9). Diện tích tam giác bằng:', options: ['6\\sqrt{6}', '12\\sqrt{2}', '18', '15'], answer: 0, hint: 'Heron: S = \\sqrt{9(9-5)(9-6)(9-7)} = \\sqrt{9·4·3·2}.', trap: '\\sqrt{216} = \\sqrt{36·6} = 6\\sqrt{6}.' },
+  { idCode: '10D4H1-01', cat: 'xstk', topic: 'Chỉnh hợp & Tổ hợp', text: 'Từ 6 học sinh, có bao nhiêu cách chọn 2 bạn làm lớp trưởng và lớp phó?', options: ['15', '30', '12', '36'], answer: 1, hint: 'Có phân biệt chức vụ (có thứ tự) nên dùng chỉnh hợp A_6^2 = 6·5.', trap: 'Nếu chọn 2 bạn không phân biệt vai trò mới dùng C_6^2 = 15.' },
+  { idCode: '10D4H2-01', cat: 'xstk', topic: 'Nhị thức Newton', text: 'Hệ số của x^2 trong khai triển (x + 2)^4 bằng:', options: ['6', '12', '24', '16'], answer: 2, hint: 'Số hạng chứa x^2 là C_4^2 · x^2 · 2^2 = 6 · 4 · x^2.', trap: 'Đừng quên lũy thừa 2^2 = 4 nhân với C_4^2 = 6!' },
+  { idCode: '10D5H1-01', cat: 'xstk', topic: 'Xác suất cổ điển', text: 'Gieo một con xúc xắc cân đối 1 lần. Xác suất xuất hiện mặt có số chấm là số nguyên tố:', options: ['1/3', '1/2', '2/3', '1/6'], answer: 1, hint: 'Các số nguyên tố từ 1 đến 6 là {2; 3; 5} (gồm 3 kết quả thuận lợi).', trap: 'Lưu ý: Số 1 KHÔNG phải là số nguyên tố!' }
+];
+let BANK_10 = DEFAULT_BANK_10.slice();
+
+function applyExamToRacer(d, label) {
+  if (!d) {
+    BANK_10 = DEFAULT_BANK_10.slice();
+    const sub = document.getElementById('ov-sub');
+    if (sub) sub.textContent = 'Điều khiển phi thuyền qua 4 làn đường đáp án Toán 10 GDPT 2018.';
+    return;
+  }
+  const bk = d.bank || d;
+  let r1 = Array.isArray(bk.round1) && bk.round1.length ? bk.round1 : [];
+  if (!r1.length && Array.isArray(bk.round3) && bk.round3.length && window.TBS) {
+    r1 = bk.round3.map((q, i) => TBS.convertBankQToExamItem({
+      id: q.idCode || q.id || ('r3-' + i),
+      type: 'SA',
+      grade: q.grade || 10,
+      topic: q.topic || 'Trả lời ngắn',
+      question: q.text || q.question || '',
+      answer: q.answer,
+      explain: q.solution || (q.steps && q.steps.join(' ')) || ''
+    }, 1, { index: i }));
+  }
+  if (r1.length) {
+    BANK_10 = r1.map((q, i) => ({
+      idCode: q.idCode || `TBS-3D-${i + 1}`,
+      cat: 'all',
+      topic: q.topic || d.title || 'Đề .tbs.json',
+      text: q.text || q.question || '',
+      options: Array.isArray(q.options) && q.options.length >= 4 ? q.options.slice(0, 4) : ['A', 'B', 'C', 'D'],
+      answer: typeof q.answer === 'number' ? q.answer : ({ A: 0, B: 1, C: 2, D: 3 }[String(q.answer || 'A').toUpperCase()] ?? 0),
+      hint: (q.hints && q.hints[0]) || q.solution || 'Áp dụng công thức trọng tâm.',
+      trap: q.trap || ''
+    }));
+    const sel = document.getElementById('sel-topic');
+    if (sel) sel.value = 'all';
+    const sub = document.getElementById('ov-sub');
+    if (sub) sub.textContent = `✅ Đang dùng bộ đề "${d.title || label}" (${BANK_10.length} câu)! Nhấn Bắt đầu để đua ngay.`;
+  }
+}
+
+// =========================================================================
+// 4. GAME STATE
+// =========================================================================
+const LANES_X = [-4.5, -1.5, 1.5, 4.5];
+const GATE_COLORS = [0x38bdf8, 0x2dd4bf, 0xfbbf24, 0xfb7185];
+
+const G = {
+  playing: false,
+  paused: false,
+  rushing: false,
+  mode: 'solo', // 'solo' | 'team'
+  pool: [],
+  qIdx: 0,
+  targetLane: 1,
+  score: 0,
+  combo: 0,
+  maxCombo: 0,
+  correctCount: 0,
+  shields: 3,
+  teamScores: [0, 0, 0, 0],
+  teamNames: ['10A1 · Parabol', '10A2 · Vectơ', '10A3 · Oxy', '10A4 · Newton'],
+  gateZ: -78,
+  gateResolved: false,
+  nitroTimer: 0,
+  shakeTimer: 0
+};
+
+// =========================================================================
+// 5. THREE.JS 3D SCENE SETUP (CYBER MATH HIGHWAY + HOVER CAR + 4 GATES)
+// =========================================================================
+let scene, camera, renderer, ship, thrusterL, thrusterR, gateGroup, gridHelper, stars;
+let sideObjects = [], gatePanes = [], particles3D = [];
+
+function makeGateLabelTexture(letter, colorHex) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = 'rgba(8, 18, 38, 0.72)';
+  ctx.fillRect(0, 0, 256, 256);
+  ctx.strokeStyle = colorHex;
+  ctx.lineWidth = 14;
+  ctx.strokeRect(10, 10, 236, 236);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '800 130px Inter, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(letter, 128, 134);
+  const tex = new THREE.CanvasTexture(c);
+  return tex;
+}
+
+function init3D() {
+  const container = document.getElementById('scene-container');
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x050816);
+  scene.fog = new THREE.FogExp2(0x050816, 0.014);
+
+  camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 220);
+  camera.position.set(0, 4.4, 9.8);
+  camera.lookAt(0, 1.2, -16);
+
+  renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  // Lights
+  scene.add(new THREE.AmbientLight(0x88bbee, 0.75));
+  const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.4);
+  dirLight.position.set(8, 18, 12);
+  scene.add(dirLight);
+  const backLight = new THREE.PointLight(0x2dd4bf, 2.2, 35);
+  backLight.position.set(0, 5, -20);
+  scene.add(backLight);
+
+  // Highway floor + neon grid
+  const roadGeo = new THREE.PlaneGeometry(14, 240);
+  const roadMat = new THREE.MeshStandardMaterial({ color: 0x0a1329, roughness: 0.45, metalness: 0.6 });
+  const road = new THREE.Mesh(roadGeo, roadMat);
+  road.rotation.x = -Math.PI / 2;
+  road.position.z = -90;
+  scene.add(road);
+
+  gridHelper = new THREE.GridHelper(240, 60, 0x0ea5e9, 0x1e293b);
+  gridHelper.position.y = 0.03;
+  gridHelper.position.z = -90;
+  scene.add(gridHelper);
+
+  // Lane neon strips
+  [-6, -3, 0, 3, 6].forEach((x, idx) => {
+    const stripGeo = new THREE.BoxGeometry(idx === 0 || idx === 4 ? 0.22 : 0.08, 0.06, 220);
+    const stripMat = new THREE.MeshBasicMaterial({ color: idx === 0 || idx === 4 ? 0x38bdf8 : 0x1e3a5f });
+    const strip = new THREE.Mesh(stripGeo, stripMat);
+    strip.position.set(x, 0.04, -90);
+    scene.add(strip);
+  });
+
+  // Floating 3D Geometric Polyhedra along both sides of the highway
+  const polyGeos = [
+    new THREE.IcosahedronGeometry(1.6, 0),
+    new THREE.OctahedronGeometry(1.7, 0),
+    new THREE.TorusKnotGeometry(1.0, 0.28, 48, 8)
+  ];
+  for (let i = 0; i < 24; i++) {
+    const isLeft = i % 2 === 0;
+    const mat = new THREE.MeshStandardMaterial({
+      color: i % 3 === 0 ? 0x0284c7 : 0x0d9488,
+      wireframe: i % 2 === 0,
+      emissive: i % 3 === 0 ? 0x0369a1 : 0x0f766e,
+      emissiveIntensity: 0.5
+    });
+    const mesh = new THREE.Mesh(polyGeos[i % polyGeos.length], mat);
+    mesh.position.set(isLeft ? -10.5 - Math.random() * 5 : 10.5 + Math.random() * 5, 2.5 + Math.random() * 6, -i * 9);
+    scene.add(mesh);
+    sideObjects.push(mesh);
+  }
+
+  // Starfield
+  const starGeo = new THREE.BufferGeometry();
+  const starVerts = [];
+  for (let i = 0; i < 450; i++) {
+    starVerts.push((Math.random() - 0.5) * 140, 6 + Math.random() * 50, -Math.random() * 190);
+  }
+  starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVerts, 3));
+  stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xbae6fd, size: 0.35 }));
+  scene.add(stars);
+
+  // 3D Cyber Hover-Car (Player Ship)
+  ship = new THREE.Group();
+  const bodyMesh = new THREE.Mesh(
+    new THREE.ConeGeometry(1.05, 3.2, 4),
+    new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.7, roughness: 0.2, emissive: 0x0284c7, emissiveIntensity: 0.35 })
+  );
+  bodyMesh.rotation.x = -Math.PI / 2;
+  bodyMesh.rotation.z = Math.PI / 4;
+  bodyMesh.scale.set(1.1, 1, 0.45);
+  ship.add(bodyMesh);
+
+  const cockpit = new THREE.Mesh(
+    new THREE.BoxGeometry(0.75, 0.35, 1.1),
+    new THREE.MeshStandardMaterial({ color: 0x5eead4, emissive: 0x14b8a6, emissiveIntensity: 0.7 })
+  );
+  cockpit.position.set(0, 0.35, -0.1);
+  ship.add(cockpit);
+
+  const wingGeo = new THREE.BoxGeometry(2.3, 0.1, 0.9);
+  const wing = new THREE.Mesh(wingGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 }));
+  wing.position.set(0, 0.05, 0.65);
+  ship.add(wing);
+
+  const thrGeo = new THREE.CylinderGeometry(0.16, 0.24, 0.6, 12);
+  const thrMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  thrusterL = new THREE.Mesh(thrGeo, thrMat); thrusterL.rotation.x = Math.PI / 2; thrusterL.position.set(-0.55, 0.05, 1.45);
+  thrusterR = new THREE.Mesh(thrGeo, thrMat); thrusterR.rotation.x = Math.PI / 2; thrusterR.position.set(0.55, 0.05, 1.45);
+  ship.add(thrusterL, thrusterR);
+
+  ship.position.set(LANES_X[G.targetLane], 0.75, 3.2);
+  scene.add(ship);
+
+  // 4 Answer Gates Group
+  gateGroup = new THREE.Group();
+  const letters = ['A', 'B', 'C', 'D'];
+  const hexStrings = ['#38bdf8', '#2dd4bf', '#fbbf24', '#fb7185'];
+  LANES_X.forEach((x, idx) => {
+    const pillarGeo = new THREE.BoxGeometry(0.18, 3.4, 0.25);
+    const pillarMat = new THREE.MeshStandardMaterial({ color: GATE_COLORS[idx], emissive: GATE_COLORS[idx], emissiveIntensity: 0.65 });
+    const pL = new THREE.Mesh(pillarGeo, pillarMat); pL.position.set(x - 1.28, 1.7, 0);
+    const pR = new THREE.Mesh(pillarGeo, pillarMat); pR.position.set(x + 1.28, 1.7, 0);
+    const topBar = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.2, 0.28), pillarMat); topBar.position.set(x, 3.4, 0);
+
+    const paneMat = new THREE.MeshBasicMaterial({ map: makeGateLabelTexture(letters[idx], hexStrings[idx]), transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.35), paneMat);
+    pane.position.set(x, 1.75, 0);
+    gateGroup.add(pL, pR, topBar, pane);
+    gatePanes.push(pane);
+  });
+  gateGroup.position.z = -95;
+  scene.add(gateGroup);
+
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  animate3D();
+}
+
+function spawn3DBurst(x, y, z, color) {
+  for (let i = 0; i < 18; i++) {
+    const m = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.22, 0),
+      new THREE.MeshBasicMaterial({ color })
+    );
+    m.position.set(x, y, z);
+    m.userData = { vx: (Math.random() - 0.5) * 0.45, vy: Math.random() * 0.32, vz: (Math.random() - 0.5) * 0.45, life: 28 };
+    scene.add(m);
+    particles3D.push(m);
+  }
+}
+
+let clockT = 0;
+function animate3D() {
+  requestAnimationFrame(animate3D);
+  clockT += 0.016;
+
+  // Ship hover & smooth lane steering
+  const targetX = LANES_X[G.targetLane];
+  const dx = targetX - ship.position.x;
+  ship.position.x += dx * 0.16;
+  ship.position.y = 0.72 + Math.sin(clockT * 5) * 0.08;
+  ship.rotation.z = -dx * 0.14;
+
+  // Dynamic speed
+  let speed = 0.22;
+  if (G.playing) {
+    if (G.paused) speed = 0.03;
+    else if (G.rushing || G.nitroTimer > 0) speed = 1.45;
+    else speed = 0.24; // comfortable reading speed!
+  }
+
+  // Camera FOV Nitro feel + screen shake
+  const targetFov = G.nitroTimer > 0 || G.rushing ? 74 : 62;
+  camera.fov += (targetFov - camera.fov) * 0.1;
+  camera.updateProjectionMatrix();
+  if (G.nitroTimer > 0) G.nitroTimer--;
+  if (G.shakeTimer > 0) {
+    G.shakeTimer--;
+    camera.position.x = (Math.random() - 0.5) * 0.35;
+  } else {
+    camera.position.x += (ship.position.x * 0.32 - camera.position.x) * 0.08;
+  }
+
+  // Scroll grid & floating geometric landmarks
+  gridHelper.position.z = ((gridHelper.position.z + speed) % 4) - 90;
+  sideObjects.forEach((obj, i) => {
+    obj.position.z += speed * 1.4;
+    obj.rotation.x += 0.008;
+    obj.rotation.y += 0.012;
+    if (obj.position.z > 14) obj.position.z = -200;
+  });
+
+  // Thruster scale
+  const tScale = G.rushing || G.nitroTimer > 0 ? 2.1 : 1.0 + Math.sin(clockT * 18) * 0.15;
+  thrusterL.scale.set(1, tScale, 1);
+  thrusterR.scale.set(1, tScale, 1);
+
+  // Move 4 Answer Gates toward player
+  if (G.playing && !G.gateResolved) {
+    G.gateZ += speed;
+    gateGroup.position.z = G.gateZ;
+    if (G.gateZ >= 2.2) {
+      resolveGateCollision();
+    }
+  } else if (!G.playing) {
+    gateGroup.position.z = -95;
+  }
+
+  // 3D burst particles
+  for (let i = particles3D.length - 1; i >= 0; i--) {
+    const p = particles3D[i];
+    p.position.x += p.userData.vx;
+    p.position.y += p.userData.vy;
+    p.position.z += p.userData.vz;
+    p.userData.life--;
+    p.scale.setScalar(Math.max(0.01, p.userData.life / 28));
+    if (p.userData.life <= 0) { scene.remove(p); particles3D.splice(i, 1); }
+  }
+
+  renderer.render(scene, camera);
+}
+
+// =========================================================================
+// 6. GAMEPLAY LOGIC (SOLO & 4-TEAM GAME SHOW)
+// =========================================================================
+function setLane(idx) {
+  G.targetLane = Math.max(0, Math.min(3, idx));
+  SFX.steer();
+  document.querySelectorAll('.gate-btn').forEach(b => {
+    b.classList.toggle('lane-active', Number(b.dataset.lane) === G.targetLane);
+  });
+}
+
+function loadQuestion() {
+  if (G.qIdx >= G.pool.length) { endRun(true); return; }
+  const q = G.pool[G.qIdx];
+  G.gateZ = -74;
+  G.gateResolved = false;
+  G.rushing = false;
+  G.paused = false;
+  updatePauseUI();
+
+  document.getElementById('hud-progress').textContent = `${G.qIdx + 1}/${G.pool.length}`;
+  document.getElementById('q-topic-badge').textContent = q.topic;
+  document.getElementById('q-code-badge').textContent = q.idCode;
+  document.getElementById('q-text').innerHTML = fmtMath(q.text);
+  document.getElementById('q-hint-bar').classList.add('hidden');
+  document.getElementById('q-hint-bar').innerHTML = '';
+
+  const teamTurn = document.getElementById('q-team-turn');
+  if (G.mode === 'team') {
+    const tIdx = G.qIdx % 4;
+    teamTurn.textContent = `Lượt cầm lái: ${G.teamNames[tIdx]} (${G.teamScores[tIdx]}đ)`;
+    teamTurn.classList.remove('hidden');
+  } else {
+    teamTurn.classList.add('hidden');
+  }
+
+  q.options.forEach((o, i) => {
+    document.getElementById('opt-' + i).innerHTML = fmtMath(o);
+  });
+  setLane(G.targetLane);
+}
+
+function showCenterFeedback(isOk, title, detail) {
+  const wrap = document.getElementById('center-feedback');
+  const box = document.getElementById('center-feedback-box');
+  wrap.classList.remove('hidden');
+  box.className = isOk
+    ? 'rounded-2xl p-4 text-center shadow-2xl border backdrop-blur-md bg-emerald-950/90 border-emerald-400 text-emerald-100'
+    : 'rounded-2xl p-4 text-center shadow-2xl border backdrop-blur-md bg-rose-950/90 border-rose-400 text-rose-100';
+  box.innerHTML = `<div class="text-lg font-extrabold mb-1">${title}</div><div class="text-xs leading-relaxed">${fmtMath(detail)}</div>`;
+  setTimeout(() => wrap.classList.add('hidden'), 1850);
+}
+
+function resolveGateCollision() {
+  G.gateResolved = true;
+  G.rushing = false;
+  const q = G.pool[G.qIdx];
+  const isOk = G.targetLane === q.answer;
+  const laneX = LANES_X[G.targetLane];
+
+  if (isOk) {
+    G.combo++;
+    G.maxCombo = Math.max(G.maxCombo, G.combo);
+    G.correctCount++;
+    const pts = 100 + (G.combo - 1) * 25;
+    G.score += pts;
+    if (G.mode === 'team') G.teamScores[G.qIdx % 4] += pts;
+    G.nitroTimer = 45;
+    SFX.correct();
+    spawn3DBurst(laneX, 1.5, 2.5, 0x2dd4bf);
+    showCenterFeedback(true, `⚡ CHÍNH XÁC! +${pts} ĐIỂM (NITRO x${G.combo})`, `Đáp án chuẩn: ${['A','B','C','D'][q.answer]}. ${q.options[q.answer]}`);
+  } else {
+    G.combo = 0;
+    if (G.mode === 'solo') G.shields = Math.max(0, G.shields - 1);
+    G.shakeTimer = 18;
+    SFX.crash();
+    spawn3DBurst(laneX, 1.5, 2.5, 0xf43f5e);
+    showCenterFeedback(false, `💥 VA CHẠM BẪY LỖI SAI!`, `Đáp án đúng là ${['A','B','C','D'][q.answer]} (${q.options[q.answer]}). ${q.trap || ''}`);
+  }
+
+  updateStatsHUD();
+
+  setTimeout(() => {
+    if (G.mode === 'solo' && G.shields <= 0) {
+      endRun(false);
+    } else {
+      G.qIdx++;
+      loadQuestion();
+    }
+  }, 1900);
+}
+
+function updateStatsHUD() {
+  document.getElementById('hud-score').textContent = G.score;
+  document.getElementById('hud-combo').textContent = G.combo;
+  document.getElementById('hud-shields').textContent = G.mode === 'team' ? '∞' : G.shields;
+}
+
+function updatePauseUI() {
+  document.getElementById('txt-slowmo').textContent = G.paused ? 'Tiếp tục chạy' : 'Phanh tư duy';
+  document.getElementById('icon-slowmo').setAttribute('data-lucide', G.paused ? 'play' : 'pause');
+  if (window.lucide) window.lucide.createIcons();
+}
+
+function startRun() {
+  if (window.TBSAuth && !TBSAuth.getSession()) {
+    TBSAuth.openLoginModal({
+      tab: 'student',
+      title: 'Đăng nhập Học sinh (Cấp TK hoặc Tự do)',
+      onSuccess: () => startRun()
+    });
+    return;
+  }
+  const cat = document.getElementById('sel-topic').value;
+  G.mode = document.getElementById('sel-mode').value;
+  G.pool = cat === 'all' ? [...BANK_10] : BANK_10.filter(q => q.cat === cat);
+  if (!G.pool.length) G.pool = [...BANK_10];
+
+  G.playing = true;
+  G.paused = false;
+  G.qIdx = 0;
+  G.score = 0;
+  G.combo = 0;
+  G.maxCombo = 0;
+  G.correctCount = 0;
+  G.shields = 3;
+  G.teamScores = [0, 0, 0, 0];
+
+  document.getElementById('hud-mode-label').textContent = G.mode === 'team'
+    ? 'GDPT 2018 · Đấu 4 Đội Game Show'
+    : 'GDPT 2018 · Chế độ Cá nhân';
+
+  document.getElementById('overlay-screen').classList.add('hidden');
+  document.getElementById('question-hud').classList.remove('hidden');
+  document.getElementById('controls-hud').classList.remove('hidden');
+  updateStatsHUD();
+  SFX.boost();
+  loadQuestion();
+}
+
+function endRun(victory) {
+  G.playing = false;
+  document.getElementById('question-hud').classList.add('hidden');
+  document.getElementById('controls-hud').classList.add('hidden');
+  document.getElementById('overlay-screen').classList.remove('hidden');
+  document.getElementById('ov-result-box').classList.remove('hidden');
+
+  const totalAnswered = Math.max(1, Math.min(G.qIdx, G.pool.length));
+  const acc = Math.round((G.correctCount / totalAnswered) * 100);
+  document.getElementById('ov-title').textContent = victory ? '🏆 HOÀN THÀNH ĐƯỜNG ĐUA TOÁN 10!' : '🛡️ HẾT GIÁP NĂNG LƯỢNG!';
+  document.getElementById('ov-sub').textContent = victory
+    ? 'Xuất sắc! Bạn đã vượt qua trọn vẹn các thử thách Toán 10 trên không gian 3D.'
+    : 'Đừng nản! Hãy bật nút "💡 Gợi ý" và "Phanh tư duy" để làm chủ chặng đua nhé.';
+  document.getElementById('res-score').textContent = G.score;
+  document.getElementById('res-acc').textContent = `${acc}%`;
+  document.getElementById('res-max-combo').textContent = `x${G.maxCombo}`;
+  if (window.TBSAuth) {
+    TBSAuth.recordPlayResult({
+      gameName: 'Đường Đua Cyber 3D',
+      mode: G.mode === 'team' ? 'Đấu 4 Đội' : 'Cá nhân',
+      score: G.score,
+      correct: G.correctCount,
+      total: totalAnswered,
+      accuracyPct: acc,
+      maxCombo: G.maxCombo,
+      details: victory ? 'Hoàn thành đường đua' : 'Hết giáp năng lượng'
+    });
+  }
+
+  const teamBox = document.getElementById('ov-team-scores');
+  if (G.mode === 'team') {
+    teamBox.classList.remove('hidden');
+    teamBox.innerHTML = G.teamNames.map((n, i) => `
+      <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-700">
+        <div class="text-[11px] text-sky-300 font-bold truncate">${n}</div>
+        <div class="font-mono-num text-lg font-extrabold text-white">${G.teamScores[i]}đ</div>
+      </div>
+    `).join('');
+  } else {
+    teamBox.classList.add('hidden');
+  }
+
+  if (victory) {
+    SFX.win();
+    if (typeof window.confetti === 'function') window.confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
+  }
+}
+
+// =========================================================================
+// 7. EVENT BINDINGS
+// =========================================================================
+function bindControls() {
+  document.getElementById('btn-start-game').addEventListener('click', startRun);
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    G.paused = true;
+    updatePauseUI();
+    document.getElementById('overlay-screen').classList.remove('hidden');
+  });
+  document.getElementById('btn-slowmo').addEventListener('click', () => {
+    if (!G.playing) return;
+    G.paused = !G.paused;
+    updatePauseUI();
+  });
+  document.getElementById('btn-rush').addEventListener('click', () => {
+    if (!G.playing || G.gateResolved) return;
+    G.paused = false;
+    G.rushing = true;
+    SFX.boost();
+    updatePauseUI();
+  });
+  document.getElementById('btn-sound').addEventListener('click', () => {
+    const on = SFX.toggle();
+    document.getElementById('icon-sound').setAttribute('data-lucide', on ? 'volume-2' : 'volume-x');
+    if (window.lucide) window.lucide.createIcons();
+  });
+  document.getElementById('btn-hint').addEventListener('click', () => {
+    const q = G.pool[G.qIdx];
+    if (!q) return;
+    const bar = document.getElementById('q-hint-bar');
+    bar.innerHTML = `<strong>💡 Gợi ý tư duy:</strong> ${fmtMath(q.hint)}`;
+    bar.classList.remove('hidden');
+  });
+
+  document.querySelectorAll('.gate-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (!G.playing || G.gateResolved) return;
+      setLane(Number(btn.dataset.lane));
+    });
+  });
+
+  window.addEventListener('keydown', e => {
+    if (!G.playing || G.gateResolved) return;
+    if (e.key === 'ArrowLeft' || e.key.toLowerCase() === 'a') setLane(G.targetLane - 1);
+    else if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'd') setLane(G.targetLane + 1);
+    else if (['1', '2', '3', '4'].includes(e.key)) setLane(Number(e.key) - 1);
+    else if (e.code === 'Space') { e.preventDefault(); G.paused = false; G.rushing = true; SFX.boost(); updatePauseUI(); }
+    else if (e.key.toLowerCase() === 'p') { G.paused = !G.paused; updatePauseUI(); }
+  });
+
+  // Import .tbs.json Grade 10
+  document.getElementById('inp-import-json').addEventListener('change', e => {
+    const f = e.target.files[0]; if (!f) return;
+    const rd = new FileReader();
+    rd.onload = ev => {
+      try {
+        const d = JSON.parse(ev.target.result);
+        applyExamToRacer(d, f.name);
+      } catch (err) {
+        document.getElementById('ov-sub').textContent = '❌ File JSON chưa hợp lệ, vui lòng kiểm tra lại định dạng .tbs.json.';
+      }
+    };
+    rd.readAsText(f);
+  });
+
+  if (window.TBS) {
+    const active = TBS.getActiveExam();
+    if (active) applyExamToRacer(active, active.title || 'Tạo đề TBS');
+    TBS.onExamChange(ex => applyExamToRacer(ex, (ex && ex.title) || 'Tạo đề TBS'));
+  }
+}
+
+if (window.TBS) {
+  TBS.initSubApp({
+    branch: 'secondary-3d',
+    rootUrl: '../index.html',
+    hideHeaderWhenEmbedded: false
+  });
+}
+
+window.onload = () => {
+  if (window.lucide) window.lucide.createIcons();
+  init3D();
+  bindControls();
+};
+</script>
+</body>
+</html>

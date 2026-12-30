@@ -10,6 +10,7 @@ import {
 import { playGameSfx, type UnifiedRpgProfile } from '@core/game/rpgEngine';
 import type { UnifiedQuestion } from '@core/schemas';
 import { MathText } from '@ui/MathText';
+import { Embedded3DGameFrame } from './Embedded3DGameFrame';
 
 interface ClassicAndQuestPanelProps {
   mode: 'tower-flow' | 'quest-studio';
@@ -19,6 +20,7 @@ interface ClassicAndQuestPanelProps {
 
 export function ClassicAndQuestPanel({ mode, profile, onUpdateProfile }: ClassicAndQuestPanelProps) {
   // Tower Defense 2D + Adaptive Flow state
+  const [tdViewMode, setTdViewMode] = useState<'full-original' | 'quick-td'>('full-original');
   const [tdGrade, setTdGrade] = useState(10);
   const [questions, setQuestions] = useState<UnifiedQuestion[]>([]);
   const [qIdx, setQIdx] = useState(0);
@@ -197,8 +199,43 @@ export function ClassicAndQuestPanel({ mode, profile, onUpdateProfile }: Classic
     applyTdOutcome(isShortAnswerMatch(saInput, activeQ.answer), activeQ.answer);
   };
 
+  if (tdViewMode === 'full-original') {
+    return (
+      <div className="space-y-3">
+        <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setTdViewMode('full-original')} className="tbs-pill-btn is-active">
+              🚀 Bản Gốc Thủ Thành 2D &amp; Adaptive Flow (Canvas Đầy Đủ)
+            </button>
+            <button type="button" onClick={() => setTdViewMode('quick-td')} className="tbs-pill-btn">
+              ⚡ Chế độ Nhanh (Offline)
+            </button>
+          </div>
+          <span style={{ color: 'var(--text-muted)' }}>Game Show 3-in-1 · Thủ Thành 2D · Luyện Flow · Cổng .tbs.json</span>
+        </div>
+        <Embedded3DGameFrame
+          enginePath="vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/01_Dau_Truong_2D_Thu_Thanh_Flow.html"
+          title="Đấu Trường 2D Thủ Thành & Adaptive Flow (Bản Gốc)"
+          subtitle="Thủ Thành Canvas 2D · Luyện Flow thích ứng NB→VDC · Game Show 3-in-1 Broadcast"
+          freeUnlockAll3D={profile.freeUnlockAll3D}
+        />
+      </div>
+    );
+  }
+
   return (
-    <div className="grid gap-4 lg:grid-cols-5">
+    <div className="space-y-3">
+      <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setTdViewMode('full-original')} className="tbs-pill-btn">
+            🚀 Bản Gốc Thủ Thành 2D &amp; Adaptive Flow (Canvas Đầy Đủ)
+          </button>
+          <button type="button" onClick={() => setTdViewMode('quick-td')} className="tbs-pill-btn is-active">
+            ⚡ Chế độ Nhanh (Offline)
+          </button>
+        </div>
+      </div>
+      <div className="grid gap-4 lg:grid-cols-5">
       <div className="tbs-card space-y-4 p-5 lg:col-span-2 text-xs">
         <div className="flex items-center justify-between">
           <h3 className="text-sm font-bold">Thủ Thành 2D &amp; Luyện Flow Thích Ứng</h3>
@@ -316,6 +353,7 @@ export function ClassicAndQuestPanel({ mode, profile, onUpdateProfile }: Classic
           <div className="py-8 text-center text-xs" style={{ color: 'var(--text-muted)' }}>Đang tải câu hỏi...</div>
         )}
       </div>
+    </div>
     </div>
   );
 }

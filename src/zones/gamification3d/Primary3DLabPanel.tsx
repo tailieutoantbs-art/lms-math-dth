@@ -6,6 +6,7 @@ import { PRIMARY_TROPHIES } from '@core/game/worldCatalog';
 import type { UnifiedQuestion } from '@core/schemas';
 import { recordQuotaEvent } from '@core/storage/quotaTelemetry';
 import { MathText } from '@ui/MathText';
+import { Embedded3DGameFrame } from './Embedded3DGameFrame';
 
 interface Primary3DLabPanelProps {
   profile: UnifiedRpgProfile;
@@ -21,6 +22,7 @@ const VOXEL_MISSIONS: Record<number, { prompt: string; targetBlocks: number }> =
 };
 
 export function Primary3DLabPanel({ profile, onUpdateProfile }: Primary3DLabPanelProps) {
+  const [viewMode, setViewMode] = useState<'full-original' | 'quick-lab'>('full-original');
   const [grade, setGrade] = useState<number>(3);
   const [questions, setQuestions] = useState<UnifiedQuestion[]>([]);
   const [qIdx, setQIdx] = useState(0);
@@ -86,6 +88,38 @@ export function Primary3DLabPanel({ profile, onUpdateProfile }: Primary3DLabPane
 
   return (
     <div className="space-y-4">
+      {/* Mode Switcher: Full Original Primary 3D Suite (6 Modules + Game Show) vs Quick Offline Lab */}
+      <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-3.5 text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setViewMode('full-original')}
+            className={`tbs-pill-btn ${viewMode === 'full-original' ? 'is-active' : ''}`}
+          >
+            🚀 Bản Gốc Tiểu Học 3D Đầy Đủ (6 Phân khu 3D + Game Show)
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode('quick-lab')}
+            className={`tbs-pill-btn ${viewMode === 'quick-lab' ? 'is-active' : ''}`}
+          >
+            ⚡ Phòng Lab Nhanh (Offline K1–K5)
+          </button>
+        </div>
+        <span className="font-bold text-amber-500">
+          ⭐ {profile.stars} Sao · 💎 {profile.shards} Mảnh Cúp
+        </span>
+      </div>
+
+      {viewMode === 'full-original' ? (
+        <Embedded3DGameFrame
+          enginePath="vui-hoc-toan/vui-hoc-toan-tbs-full/index.html"
+          title="VUI HỌC TOÁN TBS — Tiểu Học 3D Đầy Đủ (Khối 1–5)"
+          subtitle="Xây Đảo Khối 3D Voxel · Phi Thuyền Toán 3D · Mở Hộp 3D · Cân Thăng Bằng 3D · Vũ Trụ STEM 3D · Phòng Cúp 3D · Game Show 4 vòng"
+          freeUnlockAll3D={profile.freeUnlockAll3D}
+        />
+      ) : (
+      <>
       {/* Primary Grade Selector K1–K5 */}
       <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-4 text-xs">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -108,9 +142,6 @@ export function Primary3DLabPanel({ profile, onUpdateProfile }: Primary3DLabPane
             </button>
           ))}
         </div>
-        <span className="font-bold text-amber-500">
-          ⭐ {profile.stars} Sao · 💎 {profile.shards} Mảnh Cúp
-        </span>
       </div>
 
       {feedback && (
@@ -270,6 +301,8 @@ export function Primary3DLabPanel({ profile, onUpdateProfile }: Primary3DLabPane
           </div>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 }

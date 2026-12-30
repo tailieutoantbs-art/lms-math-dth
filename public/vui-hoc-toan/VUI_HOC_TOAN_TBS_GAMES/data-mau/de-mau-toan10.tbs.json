@@ -1,0 +1,70 @@
+{
+  "schema": "TBS-ARENA-2026-V2",
+  "school": "Trường TH, THCS và THPT Thanh Bình",
+  "title": "Đề mẫu Toán 10 GDPT 2018 — Nạp thử vào Game Show & Game 3D",
+  "round1": [
+    {
+      "id": "t10-1",
+      "idCode": "10D1N1-01",
+      "grade": 10,
+      "level": "Nhận biết",
+      "topic": "Tập hợp",
+      "text": "Cho $A = [-2; 5)$ và $B = (1; 7]$. Tập hợp $A \\cap B$ là:",
+      "options": [
+        "$[-2; 7]$",
+        "$(1; 5)$",
+        "$[1; 5]$",
+        "$(-2; 1)$"
+      ],
+      "answer": 1,
+      "hints": [
+        "Giao hai khoảng lấy phần chung từ 1 đến 5."
+      ],
+      "steps": [
+        "Phần tử thuộc cả A và B thỏa mãn $1 < x < 5 \\Rightarrow (1; 5)$."
+      ]
+    },
+    {
+      "id": "t10-2",
+      "idCode": "10D2H1-01",
+      "grade": 10,
+      "level": "Thông hiểu",
+      "topic": "Parabol",
+      "text": "Tọa độ đỉnh $I$ của parabol $y = x^2 - 6x + 5$ là:",
+      "options": [
+        "$I(3; -4)$",
+        "$I(-3; 32)$",
+        "$I(3; 4)$",
+        "$I(6; 5)$"
+      ],
+      "answer": 0,
+      "hints": [
+        "$x_I = -b/(2a) = 3$, thay vào tính $y_I$."
+      ],
+      "steps": [
+        "$x_I = 3$, $y_I = 9 - 18 + 5 = -4 \\Rightarrow I(3; -4)$."
+      ]
+    },
+    {
+      "id": "t10-3",
+      "idCode": "10H3H1-01",
+      "grade": 10,
+      "level": "Thông hiểu",
+      "topic": "Oxy",
+      "text": "Khoảng cách từ $M(1; 2)$ đến đường thẳng $3x + 4y - 1 = 0$ bằng:",
+      "options": [
+        "$10$",
+        "$2$",
+        "$5$",
+        "$1$"
+      ],
+      "answer": 1,
+      "hints": [
+        "$d = |3(1)+4(2)-1| / \\sqrt{3^2+4^2}$."
+      ],
+      "steps": [
+        "$d = 10 / 5 = 2$."
+      ]
+    }
+  ]
+}

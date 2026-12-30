@@ -33,6 +33,7 @@ export function GamificationZoneView() {
 
   const [tab, setTab] = useState<GameTab>('multiverse');
   const [profile, setProfile] = useState<UnifiedRpgProfile>(() => createDefaultRpgProfile(uid));
+  const [bridgeNotice, setBridgeNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isStaff && tab === 'quest-studio') {
@@ -55,6 +56,36 @@ export function GamificationZoneView() {
       void saveRpgProfile(next);
     }
   };
+
+  // Receive live XP/Star rewards & login requests from embedded original 3D games
+  useEffect(() => {
+    const onMessage = (ev: MessageEvent) => {
+      if (!ev.data || typeof ev.data !== 'object') return;
+      if (ev.data.type === 'tbs-game-reward' && isAuthenticated) {
+        const p = (ev.data.payload ?? {}) as { score?: number; stars?: number; gameName?: string };
+        const xpAdd = Math.max(15, Number(p.score) || 30);
+        const starsAdd = Math.max(1, Number(p.stars) || 1);
+        setProfile((prev) => {
+          const updated: UnifiedRpgProfile = {
+            ...prev,
+            xp: prev.xp + xpAdd,
+            stars: prev.stars + starsAdd,
+            shards: prev.shards + 1,
+            updatedAt: Date.now(),
+          };
+          void saveRpgProfile(updated);
+          return updated;
+        });
+        setBridgeNotice(`🏆 Đã lưu thành tích từ "${p.gameName || 'Game 3D'}": +${xpAdd} XP · +${starsAdd} Sao!`);
+        setTimeout(() => setBridgeNotice(null), 4500);
+      } else if (ev.data.type === 'tbs-request-login') {
+        setBridgeNotice(`🔒 ${String(ev.data.reason || 'Vui lòng bấm nút Đăng nhập ở góc trên bên phải để sử dụng tính năng này.')}`);
+        setTimeout(() => setBridgeNotice(null), 5000);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [isAuthenticated]);
 
   return (
     <div className="space-y-4">
@@ -85,6 +116,12 @@ export function GamificationZoneView() {
       {isFreeCandidate && (
         <div className="tbs-card border-amber-500/40 bg-amber-500/12 px-4 py-2.5 text-xs font-semibold text-amber-800 dark:text-amber-200">
           🎯 <strong>Chế độ Chơi Tự Do (chưa đăng nhập):</strong> Điểm XP, Sao và tiến độ chỉ tính tạm trong phiên hiện tại, <strong>không lưu</strong> vào Cloud hay Bảng Vàng. Hãy đăng nhập tài khoản Học sinh để lưu thành tích!
+        </div>
+      )}
+
+      {bridgeNotice && (
+        <div className="tbs-card border-emerald-500/40 bg-emerald-500/12 px-4 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+          {bridgeNotice}
         </div>
       )}
 

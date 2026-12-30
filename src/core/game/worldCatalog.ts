@@ -21,6 +21,7 @@ export interface WorldThemeSpec {
   mechanicDesc: string;
   ultimateName: string;
   bossName: string;
+  engineHtmlPath: string;
   skyHex: number;
   groundHex: number;
   accentHex: number;
@@ -38,6 +39,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Mỗi câu đúng xây thêm khối cầu Voxel băng qua đại dương để tiến tới rương kho báu Boss Hải Tặc.',
     ultimateName: 'ĐẠI PHÁO KHỐI LẬP PHƯƠNG',
     bossName: 'Kraken Hải Tặc Voxel',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k5_dao_kho_bau_voxel_3d.html',
     skyHex: 0x0c4a6e,
     groundHex: 0x10b981,
     accentHex: 0xf59e0b,
@@ -53,6 +55,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Kích hoạt phản ứng Bốc Hơi (x2.0) & Quá Tải (x2.2) khi đạt chuỗi đúng liên tiếp.',
     ultimateName: 'THIÊN THẠCH NGŨ HÀNH',
     bossName: 'Cổ Long Nguyên Tố',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k6_vuong_quoc_nguyen_to_3d.html',
     skyHex: 0x1e1b4b,
     groundHex: 0x312e81,
     accentHex: 0x38bdf8,
@@ -68,6 +71,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Chuyển đổi đạn Xuyên Giáp, Đạn Aether (+48% áp suất hơi) và Sửa Thân Tàu (+1 HP).',
     ultimateName: 'LOẠT PHÁO BROADSIDE 7 NÒNG',
     bossName: 'Chiến Hạm Sắt Leviathan',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k7_hai_tac_bau_troi_3d.html',
     skyHex: 0x271c19,
     groundHex: 0x78350f,
     accentHex: 0xfbbf24,
@@ -83,6 +87,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Trả lời chuẩn triệu hồi Ảnh Phân Thân 3D cùng chém X-Slash & kích hoạt Thế Thân Thuật đỡ đòn.',
     ultimateName: 'NHẤT KIẾM LƯỢNG TỬ X-SLASH',
     bossName: 'Shogun Mạng Lưới',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k8_cyber_ninja_3d.html',
     skyHex: 0x090d1f,
     groundHex: 0x1e293b,
     accentHex: 0xf43f5e,
@@ -98,6 +103,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Vượt vòng bo ôn thi tuyển sinh lớp 10, nhận Hòm Thính khi đạt chuỗi 3 đúng & gọi Không Kích Vệ Tinh.',
     ultimateName: 'KHÔNG KÍCH VỆ TINH BOOYAH',
     bossName: 'Titan Kỳ Thi Vào 10',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k9_dau_truong_vuot_vu_mon_3d.html',
     skyHex: 0x0f172a,
     groundHex: 0x14532d,
     accentHex: 0x22c55e,
@@ -113,6 +119,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Tăng xung Overclock 200%, bẻ khóa Tường lửa 4 lớp (Đ/S) & giải mã Lõi AI (Trả lời ngắn).',
     ultimateName: 'SYSTEM OVERRIDE 2099',
     bossName: 'Lõi AI Omega-2099',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k10_cyberpunk_2099_3d.html',
     skyHex: 0x09051a,
     groundHex: 0x1e1b4b,
     accentHex: 0xec4899,
@@ -128,6 +135,7 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Chinh phục 6 Hành tinh Chương Toán 11, tăng tốc Warp và khai hỏa Đại Pháo Ngân Hà.',
     ultimateName: 'ĐẠI PHÁO NGÂN HÀ QUASAR',
     bossName: 'Hố Đen Kỳ Dị Alpha',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k11_du_hanh_lien_sao_3d.html',
     skyHex: 0x020617,
     groundHex: 0x0f172a,
     accentHex: 0x8b5cf6,
@@ -143,11 +151,40 @@ export const MULTIVERSE_3D_WORLDS: WorldThemeSpec[] = [
     mechanicDesc: 'Thăng cấp Thợ săn từ E lên S-RANK Thủ Khoa, triệu hồi 3 Hồn Binh 3D ARISE đối đầu Boss 2 Pha.',
     ultimateName: 'ARISE! LÃNH CHÚA HẮC KIM',
     bossName: 'Hoàng Đế Kỳ Thi THPT 2026',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/k12_tho_san_hang_s_3d.html',
     skyHex: 0x070510,
     groundHex: 0x1c1917,
     accentHex: 0xeab308,
     accentCss: '#eab308',
     hero: { maleName: 'Hoàng Nam', maleTitle: 'Chiến Thần Hắc Kim', femaleName: 'Phương Uyên', femaleTitle: 'Nữ Hoàng Tinh Tú', petName: 'Hồn Binh Hắc Long' },
+  },
+];
+
+export interface Bonus3DArenaSpec {
+  id: string;
+  badge: string;
+  name: string;
+  subtitle: string;
+  accentCss: string;
+  engineHtmlPath: string;
+}
+
+export const BONUS_3D_ARENAS: Bonus3DArenaSpec[] = [
+  {
+    id: 'odyssey-3d',
+    badge: 'Khối 10–12 · 618 câu BankQ',
+    name: 'TBS Odyssey 3D — Hành Trình Chinh Phục 3D RPG',
+    subtitle: 'Bản đồ Ải liên thông THPT K10–K12 · Nhân vật 3D tiến hóa · Trùm Ải & Kỹ năng',
+    accentCss: '#6366f1',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/04_Hanh_Trinh_Chinh_Phuc_3D.html',
+  },
+  {
+    id: 'cyber-race-3d',
+    badge: 'Toán 10 · WebGL 4 Làn',
+    name: 'Đường Đua Cyber 3D — Phanh Tư Duy',
+    subtitle: 'Đường đua WebGL 3D 4 làn xe tốc độ cao · Chế độ Cá nhân & Đấu 4 Đội',
+    accentCss: '#06b6d4',
+    engineHtmlPath: 'vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/02_Duong_Dua_3D_Toan10.html',
   },
 ];
 

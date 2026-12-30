@@ -1,3 +1,4 @@
+import { assetUrl } from '@core/assetUrl';
 import { kvGet, kvSet } from '@core/storage/unifiedIdb';
 
 /**
@@ -122,9 +123,33 @@ export function applyBattleReward(
 }
 
 /**
- * Unified zero-asset procedural Web Audio SFX engine (replaces 9 duplicated audio classes!).
+ * Unified SFX engine: plays crisp MP3 audio from `public/audio/` (from v4-unified)
+ * with instant procedural Web Audio fallback when offline or headless.
  */
 export function playGameSfx(kind: 'hit' | 'wrong' | 'ultimate' | 'victory'): void {
+  try {
+    if (typeof window !== 'undefined' && typeof Audio !== 'undefined') {
+      const mp3Map: Record<typeof kind, string> = {
+        hit: 'audio/right.mp3',
+        wrong: 'audio/wrong.mp3',
+        ultimate: 'audio/win.mp3',
+        victory: 'audio/win.mp3',
+      };
+      const audio = new Audio(assetUrl(mp3Map[kind]));
+      audio.volume = kind === 'wrong' ? 0.5 : 0.6;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => playWebAudioFallback(kind));
+      }
+      return;
+    }
+  } catch {
+    // fallback below
+  }
+  playWebAudioFallback(kind);
+}
+
+function playWebAudioFallback(kind: 'hit' | 'wrong' | 'ultimate' | 'victory'): void {
   try {
     const AudioCtx =
       window.AudioContext ||

@@ -25,11 +25,13 @@ import { playGameSfx } from '@core/game/rpgEngine';
 import { useAuth } from '@core/auth/AuthContext';
 import type { UnifiedQuestion } from '@core/schemas';
 import { MathText } from '@ui/MathText';
+import { Embedded3DGameFrame } from './Embedded3DGameFrame';
 
 type DeviceRole = 'mc' | 'led' | 'team' | 'audience' | 'boss-raid';
 
 export function GameShowBossRaidPanel() {
   const { firebaseUser, isAuthenticated, isStaff } = useAuth();
+  const [arenaEngine, setArenaEngine] = useState<'integrated' | 'original-4dev'>('integrated');
   const [role, setRole] = useState<DeviceRole>(isStaff ? 'mc' : 'boss-raid');
   const [grade, setGrade] = useState(12);
 
@@ -134,8 +136,40 @@ export function GameShowBossRaidPanel() {
   const totalVotes = Math.max(1, state.audienceVotes.reduce((a, b) => a + b, 0));
   const bossPct = Math.round((state.bossHp / Math.max(1, state.bossMaxHp)) * 100);
 
+  if (arenaEngine === 'original-4dev') {
+    return (
+      <div className="space-y-3">
+        <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setArenaEngine('integrated')} className="tbs-pill-btn">
+              ⚡ Boss Raid 40+ HS &amp; Arena Tích hợp
+            </button>
+            <button type="button" onClick={() => setArenaEngine('original-4dev')} className="tbs-pill-btn is-active">
+              🚀 Bản Gốc Game Show Realtime 4 Thiết Bị
+            </button>
+          </div>
+        </div>
+        <Embedded3DGameFrame
+          enginePath="vui-hoc-toan/VUI_HOC_TOAN_TBS_GAMES/03_Game_Show_Toan_Realtime_4_Thiet_Bi.html"
+          title="Game Show Toán Realtime 4 Thiết Bị (Bản Gốc)"
+          subtitle="MC Host · Màn LED Hội trường · 4 Thiết bị Đội thi · QR Khán giả Realtime"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-3 text-xs">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setArenaEngine('integrated')} className="tbs-pill-btn is-active">
+            ⚡ Boss Raid 40+ HS &amp; Arena Tích hợp
+          </button>
+          <button type="button" onClick={() => setArenaEngine('original-4dev')} className="tbs-pill-btn">
+            🚀 Bản Gốc Game Show Realtime 4 Thiết Bị
+          </button>
+        </div>
+      </div>
       {/* Device Role Switcher */}
       <div className="tbs-card flex flex-wrap items-center justify-between gap-2 p-3.5 text-xs">
         <div className="flex flex-wrap gap-1.5">
